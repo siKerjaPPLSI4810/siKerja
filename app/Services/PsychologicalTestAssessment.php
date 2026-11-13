@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\PsychologicalTestAttempt;
+use App\Models\PsychologicalTestResult;
+use DomainException;
+
+class PsychologicalTestAssessment
+{
+    public function __construct(private PsychologicalTestPracticeScoring $practiceScoring) {}
+
+    public function assess(PsychologicalTestAttempt $attempt): PsychologicalTestResult
+    {
+        return $attempt->getConnection()->transaction(function () use ($attempt): PsychologicalTestResult {
+            $attempt = $attempt->newQuery()->lockForUpdate()->findOrFail($attempt->getKey());
+            if ($attempt->submitted_at === null) {
+                throw new DomainException('Tes belum dikumpulkan.');
+            }
+
+            $existing = $attempt->result()->first();
+            if ($existing !== null) {
+                if ($existing->jobseeker_profile_id !== $attempt->jobseeker_profile_id
+                    || $existing->psychological_test_id !== $attempt->psychological_test_id
+                    || $existing->scoring_version !== $attempt->scoring_version) {
+                    throw new DomainException('Hasil tersimpan tidak cocok dengan sesi.');
+                }
+
+                return $existing;
+            }
+
+            $scores = match ($attempt->scoring_version) {
+                PsychologicalTestPracticeScoring::VERSION => $this->practiceScoring->calculate($attempt),
+                default => throw new DomainException('Versi aturan penilaian sesi belum tersedia.'),
+            };
+
+            return $attempt->result()->create($scores + [
+                'jobseeker_profile_id' => $attempt->jobseeker_profile_id,
+                'psychological_test_id' => $attempt->psychological_test_id,
+                'scoring_version' => $attempt->scoring_version,
+                'passed_standard' => null,
+                'completed_at' => $attempt->submitted_at,
+            ]);
+        }, 3);
+    }
+}
