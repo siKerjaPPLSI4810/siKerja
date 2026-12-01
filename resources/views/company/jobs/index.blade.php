@@ -150,12 +150,17 @@
                                 @endif
                             </td>
                             <td class="text-center">
-                                <span class="badge bg-light text-dark border">
+                                <a href="{{ route('company.jobs.applicants.index', $job->id) }}" class="badge bg-light text-primary border border-primary text-decoration-none">
                                     {{ $job->applications_count ?? 0 }} Pelamar
-                                </span>
+                                </a>
                             </td>
                             <td class="text-end">
                                 <div class="d-flex justify-content-end gap-1 flex-wrap">
+                                    {{-- Tombol Lihat Pelamar (PBI 2.3.1) --}}
+                                    <a href="{{ route('company.jobs.applicants.index', $job->id) }}" class="btn btn-sm btn-outline-success">
+                                        Pelamar
+                                    </a>
+
                                     {{-- Tombol Ubah Lowongan --}}
                                     <a href="{{ route('company.jobs.edit', $job->id) }}" class="btn btn-sm btn-outline-primary">
                                         Ubah

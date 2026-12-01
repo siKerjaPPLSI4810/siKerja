@@ -48,6 +48,13 @@
                                     Buat Lowongan
                                 </a>
                             </li>
+                            {{-- Menu Navigasi Feature 2.3 (PBI 2.3.1, 2.3.2, 2.3.3 - Abyan Sapta Ramadhan) --}}
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('company.applicants.*', 'company.jobs.applicants.*') ? 'active fw-semibold' : '' }}"
+                                    href="{{ route('company.applicants.index') }}">
+                                    Pelamar & Seleksi
+                                </a>
+                            </li>
                         @endif
                     @endauth
                 </ul>

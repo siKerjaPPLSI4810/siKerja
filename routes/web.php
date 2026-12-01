@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Company\CompanyApplicantController;
 use App\Http\Controllers\Company\CompanyAuthController;
 use App\Http\Controllers\Company\CompanyJobController;
 use App\Http\Controllers\Company\CompanyProfileController;
@@ -197,5 +198,20 @@ Route::prefix('perusahaan')->name('company.')->group(function () {
         Route::get('/lowongan/{id}/edit', [CompanyJobController::class, 'edit'])->whereNumber('id')->name('jobs.edit');
         Route::put('/lowongan/{id}', [CompanyJobController::class, 'update'])->whereNumber('id')->name('jobs.update');
         Route::post('/lowongan/{id}/toggle-status', [CompanyJobController::class, 'toggleStatus'])->whereNumber('id')->name('jobs.toggle');
+
+        // Epic 2 - Feature 2.3: Pengelolaan Pelamar dan Seleksi (PBI 2.3.1, 2.3.2, 2.3.3 - Abyan Sapta Ramadhan)
+        Route::middleware('can:access-company')->group(function () {
+            // PBI 2.3.1 - Melihat Data dan CV Pelamar
+            Route::get('/pelamar', [CompanyApplicantController::class, 'index'])->name('applicants.index');
+            Route::get('/lowongan/{job}/pelamar', [CompanyApplicantController::class, 'byJob'])->whereNumber('job')->name('jobs.applicants.index');
+            Route::get('/pelamar/{application}', [CompanyApplicantController::class, 'show'])->whereNumber('application')->name('applicants.show');
+            Route::get('/pelamar/{application}/cv/unduh', [CompanyApplicantController::class, 'downloadCv'])->whereNumber('application')->name('applicants.cv.download');
+
+            // PBI 2.3.2 - Menyeleksi Pelamar dan Memperbarui Status Lamaran
+            Route::patch('/pelamar/{application}/status', [CompanyApplicantController::class, 'updateStatus'])->whereNumber('application')->name('applicants.status.update');
+
+            // PBI 2.3.3 - Menetapkan Penerimaan dan Penawaran Gaji
+            Route::patch('/pelamar/{application}/terima', [CompanyApplicantController::class, 'accept'])->whereNumber('application')->name('applicants.accept');
+        });
     });
 });
