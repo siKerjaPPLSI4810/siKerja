@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PsychologicalTest extends Model
 {
-    protected $fillable = ['title', 'description', 'duration_minutes', 'is_active', 'created_by'];
+    protected $fillable = ['title', 'description', 'duration_minutes', 'is_active', 'created_by', 'scoring_version'];
 
     protected function casts(): array
     {

@@ -2,14 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Models\PsychologicalAttemptQuestion;
 use App\Models\PsychologicalTest;
 use App\Models\PsychologicalTestAttempt;
 use App\Models\User;
 use App\Services\PsychologicalTestAssessment;
+use App\Services\PsychologicalTestAttemptStarter;
 use App\Services\PsychologicalTestPracticeScoring;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -41,10 +47,12 @@ class PsychologicalTestAttemptEndpointsTest extends TestCase
             'jobseeker_profile_id' => $other->jobseekerProfile->id,
             'psychological_test_id' => $inactive->id,
             'duration_minutes' => 999,
+            'scoring_version' => 'browser-defined-version',
         ])->assertCreated();
 
         $attempt = PsychologicalTestAttempt::sole();
         $this->assertTrue($attempt->test->is($test));
+        $this->assertSame($test->scoring_version, $attempt->scoring_version);
         $this->assertTrue($attempt->jobseekerProfile->is($user->jobseekerProfile));
         $response->assertExactJson([
             'id' => $attempt->id,
@@ -516,6 +524,9 @@ class PsychologicalTestAttemptEndpointsTest extends TestCase
         $attempt = $this->startFor($this->createJobseeker());
         $attempt->scoring_version = null;
         $attempt->save();
+        $this->postJson(route('jobseeker.psychological.attempts.store'))
+            ->assertOk()->assertJsonPath('id', $attempt->id);
+        $this->assertNull($attempt->fresh()->scoring_version);
         $this->answerAll($attempt);
 
         $this->postJson(route('jobseeker.psychological.attempts.submit', $attempt))->assertOk();
@@ -524,6 +535,186 @@ class PsychologicalTestAttemptEndpointsTest extends TestCase
         $this->assertDatabaseCount('psychological_test_results', 0);
         $this->get(route('jobseeker.psychological.result'))->assertOk()
             ->assertSeeText('Hasil penilaian belum tersedia.');
+    }
+
+    #[DataProvider('invalidPackageScoringVersions')]
+    public function test_invalid_package_version_rejects_new_sessions_without_partial_data(?string $version): void
+    {
+        $package = $this->createPackage();
+        $package->update(['scoring_version' => $version]);
+
+        $this->actingAs($this->createJobseeker())
+            ->postJson(route('jobseeker.psychological.attempts.store'), [
+                'scoring_version' => PsychologicalTestPracticeScoring::VERSION,
+            ])
+            ->assertConflict()
+            ->assertJsonPath('message', 'Versi penilaian paket tes belum dikonfigurasi atau belum didukung. Hubungi pengelola tes.');
+
+        $this->assertDatabaseCount('psychological_test_attempts', 0);
+        $this->assertDatabaseCount('psychological_attempt_questions', 0);
+        $this->assertDatabaseCount('psychological_test_results', 0);
+    }
+
+    public static function invalidPackageScoringVersions(): array
+    {
+        return [
+            'legacy null' => [null],
+            'empty' => [''],
+            'whitespace' => [' '],
+            'unsupported' => ['practice-min-max-v2'],
+        ];
+    }
+
+    public function test_package_version_changes_do_not_change_resumed_sessions_or_saved_results(): void
+    {
+        $package = $this->createPackage();
+        $attempt = $this->startFor($this->createJobseeker());
+        $snapshot = $attempt->questions()->get()->toArray();
+        $start = route('jobseeker.psychological.attempts.store');
+
+        foreach ([null, 'practice-min-max-v2'] as $version) {
+            $package->update(['scoring_version' => $version]);
+            $this->postJson($start)->assertOk()->assertJsonPath('id', $attempt->id);
+            $this->assertSame(PsychologicalTestPracticeScoring::VERSION, $attempt->fresh()->scoring_version);
+            $this->assertSame($snapshot, $attempt->questions()->get()->toArray());
+        }
+
+        $this->answerAll($attempt);
+        $this->postJson(route('jobseeker.psychological.attempts.submit', $attempt))->assertOk();
+        $result = $attempt->result()->sole();
+        $savedResult = $result->getAttributes();
+        $this->assertSame(100, $result->total_score);
+        $this->assertSame(PsychologicalTestPracticeScoring::VERSION, $result->scoring_version);
+
+        $package->update(['scoring_version' => null]);
+        $this->postJson($start)->assertConflict();
+        $this->assertTrue(app(PsychologicalTestAssessment::class)->assess($attempt)->is($result));
+        $this->assertSame($savedResult, $result->fresh()->getAttributes());
+        $this->assertDatabaseCount('psychological_test_attempts', 1);
+        $this->assertDatabaseCount('psychological_test_results', 1);
+    }
+
+    public function test_package_version_migration_preserves_legacy_data_without_backfill(): void
+    {
+        $migration = require database_path('migrations/2026_12_01_000001_add_scoring_version_to_psychological_tests.php');
+        $migration->down();
+        $package = PsychologicalTest::create(['title' => 'Paket lama', 'is_active' => true]);
+        $original = $package->fresh()->getAttributes();
+
+        $migration->up();
+
+        $this->assertNull($package->fresh()->scoring_version);
+        $this->assertSame($original, array_diff_key($package->fresh()->getAttributes(), ['scoring_version' => true]));
+        $this->actingAs($this->createJobseeker())->get(route('jobseeker.psychological.test'))
+            ->assertOk()->assertSeeText('Paket lama');
+    }
+
+    #[DataProvider('invalidSourceConfigurations')]
+    public function test_invalid_source_configuration_is_rejected_without_leaking_details(string $target, array $changes): void
+    {
+        $package = $this->createPackage();
+        if ($target === 'package') {
+            DB::table('psychological_tests')->where('id', $package->id)->update($changes);
+        } else {
+            // Leave a valid first question to prove the whole package is rejected.
+            $question = $package->questions()->get()->last();
+            DB::table('psychological_questions')->where('id', $question->id)->update($changes);
+        }
+        $entries = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$entries): void {
+            if ($event->message === 'Psychological test configuration rejected.') {
+                $entries[] = $event;
+            }
+        });
+
+        $response = $this->actingAs($this->createJobseeker())
+            ->postJson(route('jobseeker.psychological.attempts.store'))->assertConflict();
+        $response->assertDontSee('score_a')->assertDontSee('12345')->assertDontSee('invalid_weight');
+        $response->assertJsonPath('message', isset($changes['duration_minutes'])
+            ? 'Durasi paket tes psikologi tidak valid.'
+            : 'Konfigurasi paket tes belum siap digunakan. Hubungi pengelola tes.');
+        $this->assertDatabaseCount('psychological_test_attempts', 0);
+        $this->assertDatabaseCount('psychological_attempt_questions', 0);
+        $this->assertCount(1, $entries);
+        $this->assertSame('warning', $entries[0]->level);
+        $this->assertSame($package->id, $entries[0]->context['psychological_test_id']);
+        $this->assertArrayHasKey('reason', $entries[0]->context);
+        $this->assertArrayNotHasKey('scores', $entries[0]->context);
+        $this->assertArrayNotHasKey('answers', $entries[0]->context);
+    }
+
+    public static function invalidSourceConfigurations(): array
+    {
+        return [
+            'empty title' => ['package', ['title' => ' ']],
+            'zero duration' => ['package', ['duration_minutes' => 0]],
+            'negative duration' => ['package', ['duration_minutes' => -1]],
+            'fractional duration' => ['package', ['duration_minutes' => 2.5]],
+            'non numeric duration' => ['package', ['duration_minutes' => 'bad']],
+            'empty question' => ['question', ['question_text' => ' ']],
+            'empty category' => ['question', ['category' => ' ']],
+            'category exceeds schema' => ['question', ['category' => str_repeat('x', 51)]],
+            'missing option a' => ['question', ['option_a' => '']],
+            'missing option b' => ['question', ['option_b' => ' ']],
+            'missing option c' => ['question', ['option_c' => '']],
+            'missing option d' => ['question', ['option_d' => '']],
+            'option exceeds schema' => ['question', ['option_d' => str_repeat('x', 256)]],
+            'non numeric weight' => ['question', ['score_a' => 'invalid']],
+            'fractional weight' => ['question', ['score_a' => 1.5]],
+            'weight exceeds integer column' => ['question', ['score_a' => 2147483648]],
+            'invalid order' => ['question', ['question_order' => 'invalid']],
+            'constant category among valid categories' => ['question', ['category' => 'Konstan', 'score_a' => 3, 'score_b' => 3, 'score_c' => 3, 'score_d' => 3]],
+        ];
+    }
+
+    public function test_zero_total_range_is_rejected_but_a_constant_question_in_a_variable_category_is_valid(): void
+    {
+        $package = $this->createPackage();
+        $package->questions()->update(['score_a' => -2, 'score_b' => -2, 'score_c' => -2, 'score_d' => -2]);
+        $this->actingAs($this->createJobseeker())->postJson(route('jobseeker.psychological.attempts.store'))->assertConflict();
+        $this->assertDatabaseCount('psychological_test_attempts', 0);
+
+        $package->questions()->firstOrFail()->update(['score_a' => -4, 'score_b' => -1, 'score_c' => 0, 'score_d' => 2]);
+        $attempt = $this->startFor($this->createJobseeker());
+        $this->answerAll($attempt);
+        $this->postJson(route('jobseeker.psychological.attempts.submit', $attempt))->assertOk();
+        $result = $attempt->result()->sole();
+        $this->assertSame(1, $result->total_score);
+        $this->assertSame(['Situasi kerja' => 1], $result->category_scores);
+
+        // Source corruption cannot retroactively invalidate a running snapshot or its result.
+        $savedResult = $result->getAttributes();
+        $package->questions()->update(['option_a' => '', 'score_a' => 'invalid']);
+        $this->assertSame($savedResult, app(PsychologicalTestAssessment::class)->assess($attempt)->getAttributes());
+    }
+
+    public function test_snapshot_write_failure_rolls_back_the_attempt_and_preceding_snapshot_rows(): void
+    {
+        $this->createPackage();
+        $user = $this->createJobseeker();
+        $dispatcher = PsychologicalAttemptQuestion::getEventDispatcher();
+        PsychologicalAttemptQuestion::setEventDispatcher(clone $dispatcher);
+        $created = 0;
+        PsychologicalAttemptQuestion::created(function () use (&$created): void {
+            if (++$created === 2) {
+                throw new RuntimeException('Simulated snapshot persistence failure.');
+            }
+        });
+
+        try {
+            app(PsychologicalTestAttemptStarter::class)->resumeOrStart($user->jobseekerProfile);
+            $this->fail('Persistence failure must propagate after rollback.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Simulated snapshot persistence failure.', $exception->getMessage());
+        } finally {
+            PsychologicalAttemptQuestion::setEventDispatcher($dispatcher);
+        }
+
+        $this->assertSame(2, $created);
+        $this->assertDatabaseCount('psychological_test_attempts', 0);
+        $this->assertDatabaseCount('psychological_attempt_questions', 0);
+        $this->assertDatabaseCount('psychological_attempt_answers', 0);
+        $this->assertDatabaseCount('psychological_test_results', 0);
     }
 
     private function answerAll(PsychologicalTestAttempt $attempt): void
@@ -563,7 +754,7 @@ class PsychologicalTestAttemptEndpointsTest extends TestCase
 
     private function createPackage(): PsychologicalTest
     {
-        $test = PsychologicalTest::create(['title' => 'Paket aktif', 'duration_minutes' => 20, 'is_active' => true]);
+        $test = PsychologicalTest::create(['title' => 'Paket aktif', 'duration_minutes' => 20, 'is_active' => true, 'scoring_version' => PsychologicalTestPracticeScoring::VERSION]);
 
         foreach ([2, 1] as $order) {
             $test->questions()->create([

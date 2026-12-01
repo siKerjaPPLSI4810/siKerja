@@ -184,7 +184,7 @@ class PsychologicalTestWorkflowTest extends TestCase
 
     private function createPackage(): PsychologicalTest
     {
-        $package = PsychologicalTest::create(['title' => 'Paket integrasi', 'duration_minutes' => 5, 'is_active' => true]);
+        $package = PsychologicalTest::create(['title' => 'Paket integrasi', 'duration_minutes' => 5, 'is_active' => true, 'scoring_version' => 'practice-min-max-v1']);
 
         foreach ([4, 2, 1, 3] as $order) {
             $package->questions()->create([

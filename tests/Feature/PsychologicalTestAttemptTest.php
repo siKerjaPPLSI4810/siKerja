@@ -7,10 +7,12 @@ use App\Models\PsychologicalQuestion;
 use App\Models\PsychologicalTest;
 use App\Models\User;
 use App\Services\PsychologicalTestAttemptStarter;
+use App\Services\PsychologicalTestConfigurationValidator;
 use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -34,7 +36,7 @@ class PsychologicalTestAttemptTest extends TestCase
         [$profile, $test, $question] = $this->createFixture();
         $attempt = (new PsychologicalTestAttemptStarter)->start($profile, $test);
 
-        $test->update(['title' => 'Paket baru', 'duration_minutes' => 50]);
+        $test->update(['title' => 'Paket baru', 'duration_minutes' => 50, 'scoring_version' => null]);
         $question->update(['option_a' => 'Pilihan baru', 'score_a' => 99]);
         $question->delete();
 
@@ -47,6 +49,8 @@ class PsychologicalTestAttemptTest extends TestCase
         $this->assertTrue($snapshot->attempt->is($attempt));
         $this->assertSame('Paket awal', $attempt->test_title);
         $this->assertSame(25, (int) $attempt->duration_minutes);
+        $this->assertSame('practice-min-max-v1', $attempt->scoring_version);
+        $this->assertNull($attempt->test->scoring_version);
         $this->assertTrue($attempt->started_at->equalTo(now()));
         $this->assertSame($question->id, $snapshot->source_question_id);
         $this->assertSame('Teks soal awal', $snapshot->question_text);
@@ -126,6 +130,42 @@ class PsychologicalTestAttemptTest extends TestCase
         (new PsychologicalTestAttemptStarter)->start($profile, $test);
     }
 
+    #[DataProvider('invalidRawWeights')]
+    public function test_raw_weights_are_rejected_before_integer_coercion(mixed $weight): void
+    {
+        [, $test, $question] = $this->createFixture();
+        $question->setRawAttributes(array_replace($question->getAttributes(), ['score_a' => $weight]), true);
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Konfigurasi paket tes belum siap digunakan. Hubungi pengelola tes.');
+
+        app(PsychologicalTestConfigurationValidator::class)->snapshots($test, collect([$question]));
+    }
+
+    public static function invalidRawWeights(): array
+    {
+        return [
+            'null' => [null],
+            'boolean' => [true],
+            'float even without fraction' => [2.0],
+            'fraction' => [1.5],
+            'non finite' => [INF],
+            'decimal string' => ['2.5'],
+            'exponent string' => ['2e0'],
+            'integer overflow' => ['9223372036854775808'],
+        ];
+    }
+
+    public function test_pdo_integer_strings_are_validated_and_then_copied_as_integers(): void
+    {
+        [, $test, $question] = $this->createFixture();
+        $question->setRawAttributes(array_replace($question->getAttributes(), ['score_a' => '-5', 'score_b' => '0']), true);
+
+        $snapshots = app(PsychologicalTestConfigurationValidator::class)->snapshots($test, collect([$question]));
+
+        $this->assertSame(['a' => -5, 'b' => 0, 'c' => 3, 'd' => 4], $snapshots[0]['scores']);
+    }
+
     /** @return array{JobseekerProfile, PsychologicalTest, PsychologicalQuestion} */
     private function createFixture(): array
     {
@@ -134,6 +174,7 @@ class PsychologicalTestAttemptTest extends TestCase
             'title' => 'Paket awal',
             'duration_minutes' => 25,
             'is_active' => true,
+            'scoring_version' => 'practice-min-max-v1',
         ]);
         $question = $test->questions()->create([
             'question_text' => 'Teks soal awal',
