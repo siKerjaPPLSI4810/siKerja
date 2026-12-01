@@ -12,10 +12,40 @@ class JobApplication extends Model
 {
     use HasFactory;
 
+    public const STATUS_TERKIRIM = 'terkirim';
+
+    public const STATUS_REVIEW = 'review';
+
+    public const STATUS_WAWANCARA = 'wawancara';
+
+    public const STATUS_OFFERING = 'offering';
+
+    public const STATUS_DITERIMA = 'diterima';
+
+    public const STATUS_DITOLAK = 'ditolak';
+
+    public const STATUS_LABELS = [
+        self::STATUS_TERKIRIM => 'Terkirim',
+        self::STATUS_REVIEW => 'Dalam Peninjauan',
+        self::STATUS_WAWANCARA => 'Wawancara',
+        self::STATUS_OFFERING => 'Penawaran',
+        self::STATUS_DITERIMA => 'Diterima',
+        self::STATUS_DITOLAK => 'Ditolak',
+    ];
+
+    public const SELECTION_STATUSES = [
+        self::STATUS_TERKIRIM,
+        self::STATUS_REVIEW,
+        self::STATUS_WAWANCARA,
+        self::STATUS_OFFERING,
+        self::STATUS_DITOLAK,
+    ];
+
     protected $fillable = [
         'job_posting_id',
         'jobseeker_profile_id',
         'status',
+        'offered_salary',
         'applicant_notes',
         'applied_at',
     ];
@@ -38,9 +68,44 @@ class JobApplication extends Model
         return $this->belongsTo(JobseekerProfile::class, 'jobseeker_profile_id');
     }
 
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? $this->status;
+    }
+
+    public function getStatusBadgeClassAttribute(): string
+    {
+        return match ($this->status) {
+            self::STATUS_REVIEW => 'bg-info text-dark',
+            self::STATUS_WAWANCARA => 'bg-warning text-dark',
+            self::STATUS_OFFERING => 'bg-primary',
+            self::STATUS_DITERIMA => 'bg-success',
+            self::STATUS_DITOLAK => 'bg-danger',
+            default => 'bg-secondary',
+        };
+    }
+
+    public function getStatusAlertClassAttribute(): string
+    {
+        return match ($this->status) {
+            self::STATUS_REVIEW => 'alert-info',
+            self::STATUS_WAWANCARA => 'alert-warning',
+            self::STATUS_OFFERING => 'alert-primary',
+            self::STATUS_DITERIMA => 'alert-success',
+            self::STATUS_DITOLAK => 'alert-danger',
+            default => 'alert-secondary',
+        };
+    }
+
     #[Scope]
     protected function forUser(Builder $query, User $user): void
     {
         $query->whereHas('jobseeker', fn (Builder $profile) => $profile->where('user_id', $user->id));
+    }
+
+    #[Scope]
+    protected function forCompany(Builder $query, CompanyProfile $company): void
+    {
+        $query->whereHas('jobPosting', fn (Builder $job) => $job->where('company_profile_id', $company->id));
     }
 }
