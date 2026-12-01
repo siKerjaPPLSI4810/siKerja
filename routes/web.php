@@ -52,6 +52,10 @@ Route::prefix('pemerintah')->name('government.')
             ->whereNumber('jobPosting')->name('job-monitoring.api.flags.destroy');
         Route::get('/monitoring-lowongan', [\App\Http\Controllers\Government\JobMonitoringController::class, 'index'])
             ->name('job-monitoring.index');
+        Route::get('/monitoring-laporan-gaji', [\App\Http\Controllers\Government\SalaryReportMonitoringController::class, 'index'])
+            ->name('salary-report-monitoring.index');
+        Route::get('/api/monitoring-laporan-gaji', [\App\Http\Controllers\Government\SalaryReportMonitoringDataController::class, 'index'])
+            ->name('salary-report-monitoring.api.index');
         Route::get('/monitoring-lowongan/{jobPosting}', [\App\Http\Controllers\Government\JobMonitoringController::class, 'show'])
             ->whereNumber('jobPosting')->name('job-monitoring.show');
         Route::get('/api/monitoring-lowongan', [\App\Http\Controllers\Government\JobMonitoringDataController::class, 'index'])

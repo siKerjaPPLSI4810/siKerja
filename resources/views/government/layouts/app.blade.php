@@ -22,6 +22,7 @@
                     request()->routeIs('government.workforce-matching.*') => 'Pencocokan Tenaga Kerja',
                     request()->routeIs('government.psychological-tests.*') => 'Tes Psikologi Standar',
                     request()->routeIs('government.job-monitoring.*') => 'Monitoring Lowongan',
+                    request()->routeIs('government.salary-report-monitoring.*') => 'Monitoring Laporan Gaji',
                     request()->routeIs('government.job-inspections.*') => 'Pemeriksaan Lowongan',
                     default => 'Pemeriksaan Perusahaan',
                 };
@@ -42,6 +43,9 @@
                 @endif
                 @if (Route::has('government.job-monitoring.index'))
                     <a class="btn btn-sm btn-outline-light" href="{{ route('government.job-monitoring.index') }}" @if (request()->routeIs('government.job-monitoring.*')) aria-current="page" @endif>Monitoring Lowongan</a>
+                @endif
+                @if (Route::has('government.salary-report-monitoring.index'))
+                    <a class="btn btn-sm {{ request()->routeIs('government.salary-report-monitoring.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.salary-report-monitoring.index') }}" @if (request()->routeIs('government.salary-report-monitoring.*')) aria-current="page" @endif>Monitoring Laporan Gaji</a>
                 @endif
                 @if (Route::has('government.company-verification-statuses.index'))
                     <a class="btn btn-sm btn-outline-light" href="{{ route('government.company-verification-statuses.index') }}" @if (request()->routeIs('government.company-verification-statuses.index', 'government.company-verification-statuses.show')) aria-current="page" @endif>Monitoring verifikasi</a>
