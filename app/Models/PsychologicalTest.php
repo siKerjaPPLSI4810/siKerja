@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PsychologicalTest extends Model
@@ -14,6 +15,11 @@ class PsychologicalTest extends Model
         return ['is_active' => 'boolean'];
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(PsychologicalQuestion::class)->orderBy('question_order')->orderBy('id');
@@ -22,5 +28,10 @@ class PsychologicalTest extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(PsychologicalTestAttempt::class);
+    }
+
+    public function results(): HasMany
+    {
+        return $this->hasMany(PsychologicalTestResult::class);
     }
 }
