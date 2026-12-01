@@ -4,6 +4,8 @@ use App\Http\Controllers\Company\CompanyApplicantController;
 use App\Http\Controllers\Company\CompanyAuthController;
 use App\Http\Controllers\Company\CompanyJobController;
 use App\Http\Controllers\Company\CompanyProfileController;
+use App\Http\Controllers\Company\CompanySalaryReportController;
+use App\Http\Controllers\Company\CompanyWorkerController;
 use App\Http\Controllers\JobApplicationController;
 use App\Http\Controllers\JobApplicationStatusController;
 use App\Http\Controllers\Jobseeker\JobseekerAuthController;
@@ -212,6 +214,19 @@ Route::prefix('perusahaan')->name('company.')->group(function () {
 
             // PBI 2.3.3 - Menetapkan Penerimaan dan Penawaran Gaji
             Route::patch('/pelamar/{application}/terima', [CompanyApplicantController::class, 'accept'])->whereNumber('application')->name('applicants.accept');
+
+        // Epic 2 - Feature 2.4: Data Pekerja dan Pembayaran Gaji (PBI 2.4.1 & 2.4.2 - Rifqi Ahmad Fauzy)
+            // PBI 2.4.1 - Mencatat Data Pekerja yang Diterima
+            Route::get('/pekerja', [CompanyWorkerController::class, 'index'])->name('workers.index');
+            Route::post('/pekerja', [CompanyWorkerController::class, 'store'])->name('workers.store');
+            Route::patch('/pekerja/{worker}/status', [CompanyWorkerController::class, 'updateStatus'])->whereNumber('worker')->name('workers.status.update');
+            Route::get('/pekerja/{worker}/kontrak', [CompanyWorkerController::class, 'downloadContract'])->whereNumber('worker')->name('workers.contract.download');
+
+            // PBI 2.4.2 - Melaporkan Pembayaran Gaji Pekerja
+            Route::get('/lapor-gaji', [CompanySalaryReportController::class, 'index'])->name('salaries.index');
+            Route::post('/lapor-gaji', [CompanySalaryReportController::class, 'store'])->name('salaries.store');
+            Route::get('/lapor-gaji/{report}/bukti', [CompanySalaryReportController::class, 'downloadProof'])->whereNumber('report')->name('salaries.proof.download');
+
         });
     });
 });

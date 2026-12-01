@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class JobApplication extends Model
 {
@@ -63,9 +64,26 @@ class JobApplication extends Model
         return $this->belongsTo(JobPosting::class);
     }
 
+    // Relasi Feature 2.4 (PBI 2.4.1 & 2.4.2 - Rifqi Ahmad Fauzy)
+    public function hiredWorkers(): HasMany
+    {
+        return $this->hasMany(HiredWorker::class, 'company_profile_id');
+    }
+
+    public function salaryReports(): HasMany
+    {
+        return $this->hasMany(SalaryReport::class, 'company_profile_id');
+    }
+
     public function jobseeker(): BelongsTo
     {
         return $this->belongsTo(JobseekerProfile::class, 'jobseeker_profile_id');
+    }
+
+    // Relasi ke catatan pekerja resmi jika kandidat diterima sudah dicatat (PBI 2.4.1 - Rifqi)
+    public function hiredWorker(): HasOne
+    {
+        return $this->hasOne(HiredWorker::class, 'job_application_id');
     }
 
     public function getStatusLabelAttribute(): string
