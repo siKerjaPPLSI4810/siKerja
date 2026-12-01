@@ -44,6 +44,17 @@ class CompanyProfile extends Model
         return $this->hasMany(JobPosting::class);
     }
 
+    // Relasi Feature 2.4 (PBI 2.4.1 & 2.4.2 - Rifqi Ahmad Fauzy)
+    public function hiredWorkers(): HasMany
+    {
+        return $this->hasMany(HiredWorker::class, 'company_profile_id');
+    }
+
+    public function salaryReports(): HasMany
+    {
+        return $this->hasMany(SalaryReport::class, 'company_profile_id');
+    }
+
     public function inspection(): HasOne
     {
         return $this->hasOne(CompanyInspection::class);

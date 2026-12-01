@@ -55,6 +55,19 @@
                                     Pelamar & Seleksi
                                 </a>
                             </li>
+                            {{-- Menu Navigasi Feature 2.4 (PBI 2.4.1, 2.4.2, 2.4.3 - Rifqi Ahmad Fauzy) --}}
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('company.workers.*') ? 'active fw-semibold' : '' }}"
+                                    href="{{ route('company.workers.index') }}">
+                                    Data Pekerja
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('company.salaries.*') ? 'active fw-semibold' : '' }}"
+                                    href="{{ route('company.salaries.index') }}">
+                                    Lapor Gaji
+                                </a>
+                            </li>
                         @endif
                     @endauth
                 </ul>
