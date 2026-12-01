@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PsychologicalTest extends Model
+{
+    protected $fillable = ['title', 'description', 'duration_minutes', 'is_active', 'created_by', 'scoring_version'];
+
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
+
+    public function questions(): HasMany
+    {
+        return $this->hasMany(PsychologicalQuestion::class)->orderBy('question_order')->orderBy('id');
+    }
+
+    public function attempts(): HasMany
+    {
+        return $this->hasMany(PsychologicalTestAttempt::class);
+    }
+}

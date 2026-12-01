@@ -8,6 +8,9 @@ use App\Http\Controllers\JobApplicationStatusController;
 use App\Http\Controllers\Jobseeker\JobseekerAuthController;
 use App\Http\Controllers\Jobseeker\JobseekerCvController;
 use App\Http\Controllers\Jobseeker\JobseekerProfileController;
+use App\Http\Controllers\Jobseeker\PsychologicalTestAttemptController;
+use App\Http\Controllers\Jobseeker\PsychologicalTestController;
+use App\Http\Controllers\Jobseeker\PsychologicalTestResultController;
 use App\Http\Controllers\PublicController;
 use App\Services\NikVerificationService;
 use Illuminate\Http\Request;
@@ -112,6 +115,19 @@ Route::prefix('pencari-kerja')->name('jobseeker.')->group(function () {
         Route::post('/lowongan/{id}/lamar', [JobApplicationController::class, 'applyJob'])->whereNumber('id')->name('apply');
         Route::get('/lamaran', [JobApplicationStatusController::class, 'myApplications'])->name('applications');
     });
+
+    Route::middleware(['auth', 'can:access-psychological-test'])
+        ->prefix('tes-psikologi')->name('psychological.')->group(function () {
+            Route::get('/', [PsychologicalTestController::class, 'show'])->name('test');
+            Route::get('/hasil', [PsychologicalTestResultController::class, 'show'])->name('result');
+            Route::post('/sesi', [PsychologicalTestAttemptController::class, 'store'])->name('attempts.store');
+            Route::get('/sesi/{attempt}/soal', [PsychologicalTestAttemptController::class, 'questions'])
+                ->whereNumber('attempt')->name('attempts.questions');
+            Route::post('/sesi/{attempt}/selesaikan', [PsychologicalTestAttemptController::class, 'submit'])
+                ->whereNumber('attempt')->name('attempts.submit');
+            Route::put('/sesi/{attempt}/soal/{question}/jawaban', [PsychologicalTestAttemptController::class, 'saveAnswer'])
+                ->whereNumber(['attempt', 'question'])->name('attempts.answers.update');
+        });
 
     Route::middleware('auth')->group(function () {
         Route::post('/keluar', [JobseekerAuthController::class, 'logout'])->name('logout');

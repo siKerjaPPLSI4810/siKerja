@@ -11,6 +11,8 @@ abstract class GovernmentJobInspectionTestCase extends TestCase
 {
     private const CONNECTION = 'job_inspection_testing';
 
+    private array $originalEnvironment = [];
+
     public function createApplication()
     {
         $temporary = sys_get_temp_dir().'/hasya-job-inspection-'.bin2hex(random_bytes(8));
@@ -35,6 +37,16 @@ abstract class GovernmentJobInspectionTestCase extends TestCase
             'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array',
             'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array',
         ] as $name => $value) {
+            if (! array_key_exists($name, $this->originalEnvironment)) {
+                $this->originalEnvironment[$name] = [
+                    'process' => getenv($name),
+                    'envExists' => array_key_exists($name, $_ENV),
+                    'env' => $_ENV[$name] ?? null,
+                    'serverExists' => array_key_exists($name, $_SERVER),
+                    'server' => $_SERVER[$name] ?? null,
+                ];
+            }
+
             putenv($name.'='.$value);
             $_ENV[$name] = $_SERVER[$name] = $value;
         }
@@ -56,6 +68,31 @@ abstract class GovernmentJobInspectionTestCase extends TestCase
         }
 
         return $app;
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            parent::tearDown();
+        } finally {
+            foreach ($this->originalEnvironment as $name => $original) {
+                putenv($original['process'] === false ? $name : $name.'='.$original['process']);
+
+                if ($original['envExists']) {
+                    $_ENV[$name] = $original['env'];
+                } else {
+                    unset($_ENV[$name]);
+                }
+
+                if ($original['serverExists']) {
+                    $_SERVER[$name] = $original['server'];
+                } else {
+                    unset($_SERVER[$name]);
+                }
+            }
+
+            $this->originalEnvironment = [];
+        }
     }
 
     protected function setUp(): void

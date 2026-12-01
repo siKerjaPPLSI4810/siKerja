@@ -23,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('access-government', fn (User $user): bool => $user->role === 'pemerintah' && $user->is_active);
         Gate::define('access-job-applications', fn (User $user): bool => $user->role === 'pencari_kerja');
+        Gate::define('access-psychological-test', fn (User $user): bool => $user->isJobseeker());
         Gate::define('access-company', fn (User $user): bool => $user->role === 'perusahaan');
     }
 }

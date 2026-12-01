@@ -33,6 +33,16 @@
                                href="{{ route('jobseeker.applications') }}">Riwayat Lamaran</a>
                         </li>
                     @endcan
+                    @can('access-psychological-test')
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('jobseeker.psychological.test') ? 'active fw-semibold' : '' }}"
+                               href="{{ route('jobseeker.psychological.test') }}">Tes Psikologi</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('jobseeker.psychological.result') ? 'active fw-semibold' : '' }}"
+                               href="{{ route('jobseeker.psychological.result') }}">Hasil Tes Psikologi</a>
+                        </li>
+                    @endcan
                     @auth
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('jobseeker.profile.*') ? 'active fw-semibold' : '' }}"
