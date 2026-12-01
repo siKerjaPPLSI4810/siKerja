@@ -16,8 +16,27 @@
             @else
                 <span class="navbar-brand fw-bold">SIkERJA</span>
             @endif
-            <span class="text-white me-auto">{{ request()->routeIs('government.job-monitoring.*') ? 'Monitoring Lowongan' : (request()->routeIs('government.job-inspections.*') ? 'Pemeriksaan Lowongan' : 'Pemeriksaan Perusahaan') }}</span>
+            @php
+                $navTitle = match (true) {
+                    request()->routeIs('government.workforce-statistics.*') => 'Statistik Pencari Kerja',
+                    request()->routeIs('government.workforce-matching.*') => 'Pencocokan Tenaga Kerja',
+                    request()->routeIs('government.psychological-tests.*') => 'Tes Psikologi Standar',
+                    request()->routeIs('government.job-monitoring.*') => 'Monitoring Lowongan',
+                    request()->routeIs('government.job-inspections.*') => 'Pemeriksaan Lowongan',
+                    default => 'Pemeriksaan Perusahaan',
+                };
+            @endphp
+            <span class="text-white me-auto">{{ $navTitle }}</span>
             @can('access-government')
+                @if (Route::has('government.workforce-statistics.index'))
+                    <a class="btn btn-sm {{ request()->routeIs('government.workforce-statistics.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.workforce-statistics.index') }}" @if (request()->routeIs('government.workforce-statistics.*')) aria-current="page" @endif>Statistik Pencari Kerja</a>
+                @endif
+                @if (Route::has('government.workforce-matching.index'))
+                    <a class="btn btn-sm {{ request()->routeIs('government.workforce-matching.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.workforce-matching.index') }}" @if (request()->routeIs('government.workforce-matching.*')) aria-current="page" @endif>Pencocokan Industri</a>
+                @endif
+                @if (Route::has('government.psychological-tests.index'))
+                    <a class="btn btn-sm {{ request()->routeIs('government.psychological-tests.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.psychological-tests.index') }}" @if (request()->routeIs('government.psychological-tests.*')) aria-current="page" @endif>Tes Psikologi</a>
+                @endif
                 @if (Route::has('government.job-inspections.index'))
                     <a class="btn btn-sm btn-outline-light" href="{{ route('government.job-inspections.index') }}" @if (request()->routeIs('government.job-inspections.*')) aria-current="page" @endif>Pemeriksaan lowongan</a>
                 @endif
@@ -28,6 +47,12 @@
                     <a class="btn btn-sm btn-outline-light" href="{{ route('government.company-verification-statuses.index') }}" @if (request()->routeIs('government.company-verification-statuses.index', 'government.company-verification-statuses.show')) aria-current="page" @endif>Monitoring verifikasi</a>
                 @endif
                 <span class="text-white small">{{ auth()->user()->name }} · Admin Pemerintah</span>
+                @if (Route::has('jobseeker.logout'))
+                    <form method="POST" action="{{ route('jobseeker.logout') }}" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-light">Keluar</button>
+                    </form>
+                @endif
             @endcan
         </div>
     </nav>

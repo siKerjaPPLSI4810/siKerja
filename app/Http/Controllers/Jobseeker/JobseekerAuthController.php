@@ -142,6 +142,13 @@ class JobseekerAuthController extends Controller
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
+            $user = Auth::user();
+            if ($user && $user->role === 'pemerintah' && $user->is_active) {
+                return redirect()
+                    ->intended(route('government.workforce-statistics.index'))
+                    ->with('status', 'Selamat datang di portal Admin Pemerintah SIkERJA.');
+            }
+
             return redirect()
                 ->intended(route('jobseeker.profile.index'))
                 ->with('status', 'Selamat datang kembali di portal Pencari Kerja SIkERJA.');

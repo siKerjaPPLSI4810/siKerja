@@ -68,6 +68,39 @@ Route::prefix('pemerintah')->name('government.')
             Route::get('/{companyProfile}', [\App\Http\Controllers\Government\CompanyInspectionController::class, 'show'])
                 ->whereNumber('companyProfile')->name('show');
         });
+
+        // Epic 3 - Feature 3.3: Pemetaan Tenaga Kerja (PBI 3.3.1, 3.3.2, 3.3.3 - Bagaskoro Novian Widayanto)
+        Route::get('/statistik-pencari-kerja', [\App\Http\Controllers\Government\WorkforceStatisticsController::class, 'index'])
+            ->name('workforce-statistics.index');
+
+        Route::get('/pencocokan-tenaga-kerja', [\App\Http\Controllers\Government\WorkforceMatchingController::class, 'index'])
+            ->name('workforce-matching.index');
+
+        Route::prefix('tes-psikologi')->name('psychological-tests.')->group(function () {
+            $psychController = \App\Http\Controllers\Government\PsychologicalTestManagementController::class;
+            Route::get('/', [$psychController, 'index'])->name('index');
+            Route::get('/tambah', [$psychController, 'create'])->name('create');
+            Route::post('/', [$psychController, 'store'])->name('store');
+            Route::get('/{psychologicalTest}', [$psychController, 'show'])
+                ->whereNumber('psychologicalTest')->name('show');
+            Route::get('/{psychologicalTest}/edit', [$psychController, 'edit'])
+                ->whereNumber('psychologicalTest')->name('edit');
+            Route::put('/{psychologicalTest}', [$psychController, 'update'])
+                ->whereNumber('psychologicalTest')->name('update');
+            Route::patch('/{psychologicalTest}/status', [$psychController, 'toggleActive'])
+                ->whereNumber('psychologicalTest')->name('toggle-active');
+            Route::delete('/{psychologicalTest}', [$psychController, 'destroy'])
+                ->whereNumber('psychologicalTest')->name('destroy');
+
+            Route::post('/{psychologicalTest}/soal', [$psychController, 'storeQuestion'])
+                ->whereNumber('psychologicalTest')->name('questions.store');
+            Route::get('/{psychologicalTest}/soal/{question}/edit', [$psychController, 'editQuestion'])
+                ->whereNumber(['psychologicalTest', 'question'])->name('questions.edit');
+            Route::put('/{psychologicalTest}/soal/{question}', [$psychController, 'updateQuestion'])
+                ->whereNumber(['psychologicalTest', 'question'])->name('questions.update');
+            Route::delete('/{psychologicalTest}/soal/{question}', [$psychController, 'destroyQuestion'])
+                ->whereNumber(['psychologicalTest', 'question'])->name('questions.destroy');
+        });
     });
 
 Route::post('/pemerintah/pemeriksaan-perusahaan/{companyProfile}/hasil', [\App\Http\Controllers\Government\CompanyInspectionController::class, 'store'])
@@ -85,6 +118,10 @@ Route::prefix('pemerintah/api/pemeriksaan-perusahaan')
 
 Route::get('/', function (Request $request, NikVerificationService $nikService) {
     if (Auth::check()) {
+        if (Auth::user()->role === 'pemerintah' && Auth::user()->is_active) {
+            return redirect()->route('government.workforce-statistics.index');
+        }
+
         if (Auth::user()->role === 'perusahaan') {
             return redirect()->route('company.profile.index');
         }
