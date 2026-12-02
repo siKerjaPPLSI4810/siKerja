@@ -56,6 +56,20 @@ Route::prefix('pemerintah')->name('government.')
             ->name('salary-report-monitoring.index');
         Route::get('/monitoring-kesesuaian-gaji', [\App\Http\Controllers\Government\SalaryComplianceMonitoringController::class, 'index'])
             ->name('salary-compliance-monitoring.index');
+        Route::get('/pengaduan-pekerja', [\App\Http\Controllers\Government\WorkerComplaintMonitoringController::class, 'index'])
+            ->name('worker-complaints.index');
+        Route::get('/pengaduan-pekerja/{complaint}', [\App\Http\Controllers\Government\WorkerComplaintMonitoringController::class, 'show'])
+            ->name('worker-complaints.show');
+        Route::get('/pengaduan-pekerja/{complaint}/bukti', [\App\Http\Controllers\Government\WorkerComplaintEvidenceController::class, 'download'])
+            ->name('worker-complaints.evidence.download');
+        Route::patch('/pengaduan-pekerja/{complaint}/penanganan', [\App\Http\Controllers\Government\WorkerComplaintMonitoringController::class, 'update'])
+            ->name('worker-complaints.update');
+        Route::get('/api/pengaduan-pekerja', [\App\Http\Controllers\Government\WorkerComplaintMonitoringDataController::class, 'index'])
+            ->name('worker-complaints.api.index');
+        Route::get('/api/pengaduan-pekerja/{complaint}', [\App\Http\Controllers\Government\WorkerComplaintMonitoringDataController::class, 'show'])
+            ->name('worker-complaints.api.show');
+        Route::patch('/api/pengaduan-pekerja/{complaint}/penanganan', [\App\Http\Controllers\Government\WorkerComplaintMonitoringDataController::class, 'update'])
+            ->name('worker-complaints.api.update');
         Route::get('/api/monitoring-kesesuaian-gaji', [\App\Http\Controllers\Government\SalaryComplianceMonitoringDataController::class, 'index'])
             ->name('salary-compliance-monitoring.api.index');
         Route::get('/api/monitoring-laporan-gaji', [\App\Http\Controllers\Government\SalaryReportMonitoringDataController::class, 'index'])
