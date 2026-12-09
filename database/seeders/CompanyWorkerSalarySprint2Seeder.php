@@ -12,10 +12,12 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
+// seeder ini untuk menambahkan data demo pekerja diterima dan laporan pembayaran gaji (Feature 2.4 - PBI 2.4.1 & 2.4.2)
+
 class CompanyWorkerSalarySprint2Seeder extends Seeder
 {
     /**
-     * Seed data demo Sprint 2 (PBI 2.4.1 & 2.4.2 - Rifqi Ahmad Fauzy).
+     * Menjalankan pengisian data demo pekerja diterima dan laporan pembayaran gaji.
      */
     public function run(): void
     {
