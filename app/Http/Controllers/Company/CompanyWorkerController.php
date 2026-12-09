@@ -45,9 +45,8 @@ class CompanyWorkerController extends Controller
     }
 
     /**
-     * Sub-task 2.4.1.1, 2.4.1.4, & 2.4.1.5:
-     * Menampilkan daftar kandidat yang sudah ditetapkan 'diterima' oleh perusahaan (PBI 2.3.3 Abyan)
-     * namun belum dicatat ke hired_workers, serta tabel seluruh pekerja resmi perusahaan.
+     * PBI 2.4.1 — Memperbarui status ketenagakerjaan pekerja (aktif, cuti, selesai, atau phk)
+     * khusus untuk pekerja milik perusahaan yang sedang login.
      */
     public function index(Request $request): View
     {
@@ -214,7 +213,8 @@ class CompanyWorkerController extends Controller
     }
 
     /**
-     * Mengunduh berkas kontrak kerja secara aman (hanya milik perusahaan sendiri).
+     * PBI 2.4.1 — Mengunduh berkas kontrak kerja dari storage privat (disk local)
+     * dengan verifikasi kepemilikan perusahaan.
      */
     public function downloadContract(Request $request, int $worker): StreamedResponse|RedirectResponse
     {
