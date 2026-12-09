@@ -1,8 +1,6 @@
 {{-- =========================================================================
-     VIEW: resources/views/company/jobs/edit.blade.php
-     Penanggung Jawab: Rifqi Ahmad Fauzy (NIM 102022430023)
-     Cakupan: PBI 2.2.3 (Mengubah dan Menutup Lowongan Kerja)
-     ========================================================================= --}}
+    PBI 2.2.3 (Mengubah dan Menutup Lowongan Kerja)
+    ========================================================================= --}}
 @extends('company.layouts.app')
 
 @section('title', 'Ubah Lowongan Kerja - SIkERJA')
@@ -10,6 +8,7 @@
 @section('content')
 <div class="row justify-content-center">
     <div class="col-lg-9">
+        {{-- Peringatan peninjauan ulang jika lowongan sedang berstatus published --}}
         @if ($job->status === 'published')
             <div class="alert alert-warning mb-3 small">
                 <strong>Perhatian Aturan Peninjauan Ulang:</strong> Lowongan ini sedang berstatus <strong>Disetujui / Aktif</strong>. Menyimpan perubahan pada informasi lowongan akan mengubah statusnya kembali menjadi <strong>Menunggu Tinjauan</strong> untuk diverifikasi ulang oleh Pemerintah.
@@ -17,6 +16,7 @@
         @endif
 
         <div class="card mb-4">
+            {{-- Header kartu formulir ubah lowongan --}}
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
                     <h5 class="mb-0">Ubah Informasi Lowongan Kerja</h5>
@@ -26,11 +26,13 @@
                     Kembali ke Daftar
                 </a>
             </div>
+
             <div class="card-body">
                 <form action="{{ route('company.jobs.update', $job->id) }}" method="POST">
                     @csrf
                     @method('PUT')
 
+                    {{-- Judul Posisi, Bidang/Kategori, dan Tipe Pekerjaan --}}
                     <div class="mb-3">
                         <label for="title" class="form-label">Judul Posisi Lowongan <span class="text-danger">*</span></label>
                         <input type="text"
@@ -77,6 +79,7 @@
                         </div>
                     </div>
 
+                    {{-- Lokasi Penempatan, Pendidikan Minimum, dan Kuota --}}
                     <div class="row">
                         <div class="col-md-4 mb-3">
                             <label for="location" class="form-label">Lokasi Penempatan <span class="text-danger">*</span></label>
@@ -123,7 +126,7 @@
                         </div>
                     </div>
 
-                    
+                    {{-- Estimasi Gaji Bulanan dan Batas Akhir Penerimaan --}}
                     @php $rawSalary = old('salary_around', (int) $job->salary_around); @endphp
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -158,7 +161,7 @@
                         </div>
                     </div>
 
-
+                    {{-- Deskripsi Tugas dan Kualifikasi Khusus Pelamar --}}
                     <div class="mb-3">
                         <label for="description" class="form-label">Deskripsi Tugas & Tanggung Jawab <span class="text-danger">*</span></label>
                         <textarea id="description"
@@ -183,6 +186,7 @@
                         @enderror
                     </div>
 
+                    {{-- Tombol Aksi Simpan Perubahan atau Ajukan Ulang ke Pemerintah --}}
                     <div class="d-flex justify-content-between align-items-center">
                         <a href="{{ route('company.jobs.index') }}" class="btn btn-outline-secondary">
                             Batal

@@ -1,14 +1,13 @@
 {{-- =========================================================================
-     VIEW: resources/views/company/workers/index.blade.php
-     Penanggung Jawab: Rifqi Ahmad Fauzy (NIM 102022430023)
-     Cakupan: PBI 2.4.1 (Mencatat Data Pekerja yang Diterima)
-     ========================================================================= --}}
+    VIEW: resources/views/company/workers/index.blade.php
+    PBI 2.4.1 (Mencatat Data Pekerja yang Diterima)
+    ========================================================================= --}}
 @extends('company.layouts.app')
 
 @section('title', 'Data Pekerja Diterima - SIkERJA')
 
 @section('content')
-<!-- Header Halaman -->
+{{-- Bagian 1: Header Halaman Data Pekerja & Pintasan ke Seleksi / Lapor Gaji --}}
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
@@ -30,7 +29,7 @@
     </div>
 </div>
 
-<!-- Kartu Ringkasan Status Pekerja -->
+{{-- Bagian 2: Kartu Ringkasan & Filter Status Ketenagakerjaan --}}
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-2">
         <a href="{{ route('company.workers.index') }}" class="text-decoration-none">
@@ -92,7 +91,7 @@
     </div>
 </div>
 
-<!-- Form Pencatatan Pekerja Resmi dari Kandidat Diterima (Sub-task 2.4.1.4 & 2.4.1.5) -->
+{{-- Bagian 3: Formulir Pencatatan Pekerja Resmi dari Kandidat Diterima (Sub-task 2.4.1.4 & 2.4.1.5) --}}
 <div class="card mb-4">
     <div class="card-header bg-white">
         <h6 class="mb-0">Catat Data Pekerja dari Kandidat Diterima</h6>
@@ -127,12 +126,12 @@
                     <div class="col-md-6 mb-3">
                         <label for="position" class="form-label">Posisi Pekerjaan <span class="text-danger">*</span></label>
                         <input type="text"
-                               id="position"
-                               name="position"
-                               value="{{ old('position') }}"
-                               class="form-control @error('position') is-invalid @enderror"
-                               placeholder="Otomatis terisi dari lowongan kandidat"
-                               required>
+                            id="position"
+                            name="position"
+                            value="{{ old('position') }}"
+                            class="form-control @error('position') is-invalid @enderror"
+                            placeholder="Otomatis terisi dari lowongan kandidat"
+                            required>
                         @error('position')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -145,12 +144,12 @@
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
                             <input type="text"
-                                   id="salary_display"
-                                   inputmode="numeric"
-                                   value="{{ old('agreed_salary') ? number_format((float) old('agreed_salary'), 0, ',', '.') : '' }}"
-                                   class="form-control @error('agreed_salary') is-invalid @enderror"
-                                   placeholder="Otomatis terisi dari penawaran"
-                                   required>
+                                id="salary_display"
+                                inputmode="numeric"
+                                value="{{ old('agreed_salary') ? number_format((float) old('agreed_salary'), 0, ',', '.') : '' }}"
+                                class="form-control @error('agreed_salary') is-invalid @enderror"
+                                placeholder="Otomatis terisi dari penawaran"
+                                required>
                             <input type="hidden" id="agreed_salary" name="agreed_salary" value="{{ old('agreed_salary') }}">
                             @error('agreed_salary')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -161,11 +160,11 @@
                     <div class="col-md-4 mb-3">
                         <label for="start_date" class="form-label">Tanggal Mulai Kerja <span class="text-danger">*</span></label>
                         <input type="date"
-                               id="start_date"
-                               name="start_date"
-                               value="{{ old('start_date', date('Y-m-d')) }}"
-                               class="form-control @error('start_date') is-invalid @enderror"
-                               required>
+                            id="start_date"
+                            name="start_date"
+                            value="{{ old('start_date', date('Y-m-d')) }}"
+                            class="form-control @error('start_date') is-invalid @enderror"
+                            required>
                         @error('start_date')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -185,14 +184,15 @@
                     </div>
                 </div>
 
+                {{-- Input unggah berkas kontrak kerja (disimpan ke storage privat) --}}
                 <div class="row align-items-end">
                     <div class="col-md-8 mb-3 mb-md-0">
                         <label for="contract_file" class="form-label">Berkas Perjanjian / Kontrak Kerja (Opsional)</label>
                         <input type="file"
-                               id="contract_file"
-                               name="contract_file"
-                               accept=".pdf,.jpg,.jpeg,.png"
-                               class="form-control @error('contract_file') is-invalid @enderror">
+                            id="contract_file"
+                            name="contract_file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            class="form-control @error('contract_file') is-invalid @enderror">
                         <div class="form-text small">Format: PDF, JPG, PNG (Maks. 5MB).</div>
                         @error('contract_file')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -209,7 +209,7 @@
     </div>
 </div>
 
-<!-- Tabel Daftar Pekerja Resmi Perusahaan -->
+{{-- Bagian 4: Tabel Daftar Pekerja Resmi, Unduh Kontrak, dan Pembaruan Status --}}
 <div class="card">
     <div class="card-header bg-white d-flex justify-content-between align-items-center">
         <h6 class="mb-0">Daftar Pekerja Resmi Perusahaan</h6>
@@ -260,6 +260,7 @@
                                 <span class="badge {{ $worker->status_badge_class }}">{{ $worker->status_label }}</span>
                             </td>
                             <td>
+                                {{-- Tautan unduh berkas kontrak kerja terproteksi kepemilikan perusahaan --}}
                                 <div class="mb-1">
                                     @if ($worker->contract_file)
                                         <a href="{{ route('company.workers.contract.download', $worker->id) }}" class="btn btn-sm btn-outline-primary py-0 px-2">
@@ -274,6 +275,7 @@
                                 </div>
                             </td>
                             <td class="text-end">
+                                {{-- Form pembaruan status ketenagakerjaan (PATCH) --}}
                                 <form action="{{ route('company.workers.status.update', $worker->id) }}" method="POST" class="d-flex gap-1 justify-content-end">
                                     @csrf
                                     @method('PATCH')
@@ -297,6 +299,7 @@
             </table>
         </div>
     </div>
+    {{-- Navigasi paginasi daftar pekerja --}}
     @if ($workers->hasPages())
         <div class="card-footer bg-white d-flex justify-content-center">
             {{ $workers->links('pagination::bootstrap-5') }}
@@ -307,6 +310,7 @@
 
 @push('scripts')
 <script>
+    // Pengisian otomatis posisi & nominal gaji dari kandidat terpilih serta format titik ribuan Rupiah
     document.addEventListener('DOMContentLoaded', function () {
         const appSelect = document.getElementById('job_application_id');
         const positionInput = document.getElementById('position');

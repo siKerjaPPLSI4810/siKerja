@@ -1,7 +1,7 @@
 @extends('company.layouts.app')
 @section('title', 'Kelola & Pantau Status Lowongan Kerja - SIkERJA')
 @section('content')
-<!-- Header Ringkasan Lowongan Perusahaan -->
+{{-- PBI 2.2.2: Header Halaman Pengelolaan & Pemantauan Status Lowongan --}}
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
@@ -12,6 +12,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
+                {{-- Tombol menuju formulir pengajuan lowongan baru (PBI 2.2.1) --}}
                 <a href="{{ route('company.jobs.create') }}" class="btn btn-primary btn-sm">
                     + Buat & Ajukan Lowongan Baru
                 </a>
@@ -20,7 +21,8 @@
     </div>
 </div>
 
-<!-- Ringkasan Status Lowongan -->
+
+{{-- PBI 2.2.2: Kartu Ringkasan & Filter Lowongan Berdasarkan Status--}}
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-2">
         <a href="{{ route('company.jobs.index') }}" class="text-decoration-none">
@@ -84,7 +86,7 @@
     </div>
 </div>
 
-<!-- Tabel Daftar Lowongan dan  Status -->
+{{-- PBI 2.2.2 & 2.2.3: Tabel Daftar Lowongan, Status Kemnaker & Tindakan--}}
 <div class="card">
     <div class="card-header bg-white d-flex justify-content-between align-items-center">
         <h6 class="mb-0">Daftar Lowongan Kerja Perusahaan</h6>
@@ -125,6 +127,7 @@
                                 {{ $job->deadline ? $job->deadline->format('d/m/Y') : '-' }}
                             </td>
                             <td>
+                                {{-- Pemetaan warna badge dan label status peninjauan Kemnaker --}}
                                 @php
                                     $badgeClass = match ($job->status) {
                                         'published' => 'bg-success',
@@ -143,6 +146,7 @@
                                 @endphp
                                 <span class="badge {{ $badgeClass }}">{{ $statusLabel }}</span>
 
+                                {{-- Menampilkan catatan penolakan dari Pengawas Kemnaker (PBI 3.2.1) jika ada --}}
                                 @if ($job->rejection_reason)
                                     <div class="alert alert-danger py-1 px-2 mt-2 mb-0" style="font-size: 0.75rem;">
                                         <strong>Alasan Penolakan:</strong> {{ $job->rejection_reason }}
@@ -150,6 +154,7 @@
                                 @endif
                             </td>
                             <td class="text-center">
+                                {{-- Tautan jumlah pelamar menuju daftar pelamar per lowongan (PBI 2.3.1) --}}
                                 <a href="{{ route('company.jobs.applicants.index', $job->id) }}" class="badge bg-light text-primary border border-primary text-decoration-none">
                                     {{ $job->applications_count ?? 0 }} Pelamar
                                 </a>
@@ -161,12 +166,12 @@
                                         Pelamar
                                     </a>
 
-                                    {{-- Tombol Ubah Lowongan --}}
+                                    {{-- Tombol Ubah Lowongan (PBI 2.2.3) --}}
                                     <a href="{{ route('company.jobs.edit', $job->id) }}" class="btn btn-sm btn-outline-primary">
                                         Ubah
                                     </a>
 
-                                    {{-- Tombol Tutup / Ajukan Lowongan --}}
+                                    {{-- Tombol Tutup / Ajukan Ulang Lowongan (PBI 2.2.3) --}}
                                     <form action="{{ route('company.jobs.toggle', $job->id) }}" method="POST" class="d-inline">
                                         @csrf
                                         @if ($job->status === 'published')
@@ -193,6 +198,7 @@
             </table>
         </div>
     </div>
+    {{-- Navigasi paginasi daftar lowongan --}}
     @if ($jobs->hasPages())
         <div class="card-footer bg-white d-flex justify-content-center">
             {{ $jobs->links('pagination::bootstrap-5') }}

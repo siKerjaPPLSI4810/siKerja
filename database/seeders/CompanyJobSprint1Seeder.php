@@ -8,13 +8,19 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
+/**
+ * Seeder data contoh akun perusahaan dan lowongan kerja 
+ * Menyediakan akun perusahaan terverifikasi serta 4 contoh lowongan dengan status berbeda
+ * (published, pending_approval, rejected, dan draft) 
+ */
 class CompanyJobSprint1Seeder extends Seeder
 {
     /**
-     * Seed data contoh Perusahaan & Lowongan Kerja 
+     * Menjalankan pengisian data contoh perusahaan dan lowongan kerja.
      */
     public function run(): void
     {
+        // 1. Akun user HR perusahaan untuk login portal perusahaan (/perusahaan/masuk)
         $companyUser = User::updateOrCreate(
             ['email' => 'hr@solusitekno.co.id'],
             [
@@ -26,6 +32,7 @@ class CompanyJobSprint1Seeder extends Seeder
             ]
         );
 
+        // 2. Profil perusahaan dengan status legalitas terverifikasi Kemnaker
         $company = CompanyProfile::updateOrCreate(
             ['user_id' => $companyUser->id],
             [
@@ -40,7 +47,9 @@ class CompanyJobSprint1Seeder extends Seeder
             ]
         );
 
+        // 3. Contoh lowongan kerja per status (hanya dibuat jika perusahaan belum memiliki lowongan)
         if ($company->jobPostings()->count() === 0) {
+            // Contoh lowongan aktif yang sudah disetujui Kemnaker (published)
             JobPosting::create([
                 'company_profile_id' => $company->id,
                 'title' => 'Senior Fullstack Web Developer',
@@ -48,14 +57,15 @@ class CompanyJobSprint1Seeder extends Seeder
                 'job_type' => 'Penuh Waktu',
                 'location' => 'Jakarta Selatan',
                 'education_requirement' => 'D4/S1',
-                'description' => 'Merancang, membangun, dan memelihara aplikasi web skala nasional berkinerja tinggi.',
-                'requirements' => 'Pengalaman minimal 3 tahun menggunakan PHP Laravel dan basis data relasional MySQL.',
+                'description' => 'Merancang arsitektur, mengembangkan fitur end-to-end, serta memelihara performa dan skalabilitas aplikasi web perusahaan.',
+                'requirements' => 'Minimal 3 tahun pengalaman PHP Laravel, mahir perancangan basis data MySQL, REST API, dan terbiasa menggunakan Git.',
                 'quota' => 2,
                 'salary_around' => 12500000,
                 'status' => 'published',
                 'deadline' => now()->addDays(20)->format('Y-m-d'),
             ]);
 
+            // Contoh lowongan yang sedang menunggu verifikasi Kemnaker (pending_approval)
             JobPosting::create([
                 'company_profile_id' => $company->id,
                 'title' => 'Backend Security Engineer',
@@ -63,14 +73,15 @@ class CompanyJobSprint1Seeder extends Seeder
                 'job_type' => 'Kontrak',
                 'location' => 'Jakarta Selatan',
                 'education_requirement' => 'D4/S1',
-                'description' => 'Bertanggung jawab atas audit keamanan transmisi data dan perlindungan aplikasi.',
-                'requirements' => 'Memahami standar keamanan aplikasi web dan pengalaman minimal 2 tahun.',
+                'description' => 'Melakukan audit keamanan aplikasi secara berkala, mengamankan transmisi data, serta menangani mitigasi celah kerentanan sistem.',
+                'requirements' => 'Pengalaman minimal 2 tahun di bidang keamanan aplikasi web, memahami OWASP Top 10, enkripsi data, dan manajemen autentikasi.',
                 'quota' => 1,
                 'salary_around' => 14000000,
                 'status' => 'pending_approval',
                 'deadline' => now()->addDays(30)->format('Y-m-d'),
             ]);
 
+            // Contoh lowongan yang ditolak Kemnaker beserta alasan penolakannya (rejected)
             JobPosting::create([
                 'company_profile_id' => $company->id,
                 'title' => 'Staf Administrasi Gudang',
@@ -78,8 +89,8 @@ class CompanyJobSprint1Seeder extends Seeder
                 'job_type' => 'Penuh Waktu',
                 'location' => 'Jakarta Selatan',
                 'education_requirement' => 'SMA/SMK',
-                'description' => 'Melakukan pencatatan arus keluar masuk barang gudang dan pelaporan logistik harian.',
-                'requirements' => 'Teliti, jujur, disiplin, dan menguasai pengolahan data spreadsheet dasar.',
+                'description' => 'Mencatat arus keluar masuk barang gudang, menyusun laporan stok harian, serta memastikan kesesuaian dokumen pengiriman logistik.',
+                'requirements' => 'Teliti, jujur, disiplin, memahami dasar administrasi inventaris, dan terampil mengoperasikan Microsoft Excel atau spreadsheet.',
                 'quota' => 2,
                 'salary_around' => 3500000,
                 'status' => 'rejected',
@@ -87,6 +98,7 @@ class CompanyJobSprint1Seeder extends Seeder
                 'deadline' => now()->addDays(14)->format('Y-m-d'),
             ]);
 
+            // Contoh lowongan yang masih disimpan sebagai draf (draft)
             JobPosting::create([
                 'company_profile_id' => $company->id,
                 'title' => 'UI UX Designer Intern',
@@ -94,8 +106,8 @@ class CompanyJobSprint1Seeder extends Seeder
                 'job_type' => 'Magang',
                 'location' => 'Kota Bandung',
                 'education_requirement' => 'D3',
-                'description' => 'Membantu perancangan prototipe antarmuka pengguna aplikasi layanan ketenagakerjaan.',
-                'requirements' => 'Menguasai dasar penggunaan Figma dan prinsip desain responsif.',
+                'description' => 'Membantu tim produk merancang wireframe, prototipe antarmuka pengguna, serta pengujian kegunaan untuk layanan ketenagakerjaan digital.',
+                'requirements' => 'Mahasiswa aktif atau lulusan baru D3/S1, menguasai dasar Figma, memahami prinsip desain responsif, dan mampu bekerja dalam tim.',
                 'quota' => 1,
                 'salary_around' => 4500000,
                 'status' => 'draft',

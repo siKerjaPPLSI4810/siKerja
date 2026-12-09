@@ -10,10 +10,16 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * yang dikerjakan:
+ * - PBI 2.2.1: Membuat dan Mengajukan Lowongan Kerja (create, store)
+ * - PBI 2.2.2: Mengelola dan Memantau Status Lowongan Kerja (index)
+ * - PBI 2.2.3: Mengubah dan Menutup Lowongan Kerja (edit, update, toggleStatus)
+ */
 class CompanyJobController extends Controller
 {
-    
-     // ini isian pilihan standar Bidang/Kategori, Tipe Pekerjaan, dan Pendidikan Minimum
+
+    //Pilihan standar bidang/kategori pekerjaan untuk form lowongan.
     public const CATEGORIES = [
         'Teknologi Informasi' => 'Teknologi Informasi & Telekomunikasi',
         'Keuangan & Perbankan' => 'Keuangan & Perbankan',
@@ -27,6 +33,8 @@ class CompanyJobController extends Controller
         'Lainnya' => 'Bidang Lainnya',
     ];
 
+    
+    //Pilihan standar tipe pekerjaan.
     public const JOB_TYPES = [
         'Penuh Waktu' => 'Penuh Waktu (Full-time)',
         'Paruh Waktu' => 'Paruh Waktu (Part-time)',
@@ -35,6 +43,7 @@ class CompanyJobController extends Controller
         'Remote' => 'Jarak Jauh (Remote)',
     ];
 
+    //Pilihan standar syarat pendidikan minimum pelamar.
     public const EDUCATIONS = [
         'SMA/SMK' => 'SMA / SMK Sederajat',
         'D3' => 'Diploma III (D3)',
@@ -43,7 +52,7 @@ class CompanyJobController extends Controller
         'Semua Jenjang' => 'Semua Jenjang Pendidikan',
     ];
 
-
+    //ini fungsi untuk Memastikan pengguna yang mengakses controller ini memiliki peran perusahaan.
     protected function ensureCompanyUser(Request $request): void
     {
         if ($request->user()->role !== 'perusahaan') {
@@ -52,6 +61,7 @@ class CompanyJobController extends Controller
     }
 
     
+    //Mengambil profil perusahaan milik akun yang sedang login (atau membuat default jika belum ada).
     protected function getCompanyProfile(Request $request): CompanyProfile
     {
         $user = $request->user();
@@ -66,13 +76,14 @@ class CompanyJobController extends Controller
         );
     }
 
-    // aturan pengisian form loker
+    
+     //Memvalidasi input form lowongan kerja menggunakan aturan terpusat JobPostingValidation.
     protected function validateJobRequest(Request $request): array
     {
         return $request->validate(JobPostingValidation::rules(), JobPostingValidation::messages());
     }
-
-    // PBI 2.2.2 — Mengelola dan Memantau Status Lowongan Kerja
+    
+     //PBI 2.2.2 — Menampilkan daftar lowongan kerja perusahaan beserta ringkasan dan filter status.
     public function index(Request $request): View
     {
         $this->ensureCompanyUser($request);
@@ -89,7 +100,7 @@ class CompanyJobController extends Controller
 
         $jobs = $query->latest()->orderByDesc('id')->paginate(10)->withQueryString();
 
-        // ini ringkasan jumlah per status untuk pemantauan perusahaan
+        // ini untuk Ringkasan jumlah lowongan per status untuk kartu pemantauan perusahaan
         $summary = [
             'total' => JobPosting::where('company_profile_id', $profile->id)->count(),
             'draft' => JobPosting::where('company_profile_id', $profile->id)->where('status', 'draft')->count(),
@@ -108,7 +119,9 @@ class CompanyJobController extends Controller
         ]);
     }
 
-    // PBI 2.2.1 — Membuat dan Mengajukan Lowongan Kerja
+    
+    // PBI 2.2.1 — Menampilkan halaman formulir pembuatan lowongan kerja baru.
+
     public function create(Request $request): View
     {
         $this->ensureCompanyUser($request);
@@ -123,6 +136,9 @@ class CompanyJobController extends Controller
         ]);
     }
 
+    
+     //PBI 2.2.1 — Menyimpan lowongan kerja baru sebagai draf atau mengajukannya ke Pengawas Kemnaker.
+    
     public function store(Request $request): RedirectResponse
     {
         $this->ensureCompanyUser($request);
@@ -130,7 +146,7 @@ class CompanyJobController extends Controller
 
         $validated = $this->validateJobRequest($request);
 
-        // ini digunakan ketika tombol "Simpan Draf" ditekan, sehingga status awal lowongan menjadi 'draft'
+        // Jika user menekan tombol "Simpan Draf", status awal menjadi 'draft'; selain itu 'pending_approval'
         $status = $request->boolean('is_draft') ? 'draft' : 'pending_approval';
 
         JobPosting::create([
@@ -157,8 +173,8 @@ class CompanyJobController extends Controller
             ->with('status', $message);
     }
 
-    // PBI 2.2.3 — Mengubah dan Menutup Lowongan Kerja
     
+     //PBI 2.2.3 — Menampilkan halaman formulir ubah informasi lowongan kerja.
     public function edit(Request $request, int $id): View
     {
         $this->ensureCompanyUser($request);
@@ -177,6 +193,8 @@ class CompanyJobController extends Controller
     }
 
     
+    // PBI 2.2.3 — Memperbarui data lowongan dan mengajukan ulang ke Kemnaker bila sudah tayang/resubmit.
+
     public function update(Request $request, int $id): RedirectResponse
     {
         $this->ensureCompanyUser($request);
@@ -187,7 +205,7 @@ class CompanyJobController extends Controller
         $validated = $this->validateJobRequest($request);
         unset($validated['is_draft']);
 
-        
+        //  jadi lowongan yang sudah dipublikasikan atau diajukan ulang wajib ditinjau kembali oleh Kemnaker
         if ($job->status === 'published' || $request->boolean('resubmit')) {
             $validated['status'] = 'pending_approval';
             $validated['approved_by'] = null;
@@ -205,6 +223,8 @@ class CompanyJobController extends Controller
     }
 
     
+     //PBI 2.2.3 — Menutup lowongan aktif (published) atau mengajukan kembali untuk peninjauan.
+
     public function toggleStatus(Request $request, int $id): RedirectResponse
     {
         $this->ensureCompanyUser($request);

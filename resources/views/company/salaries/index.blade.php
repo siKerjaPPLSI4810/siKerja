@@ -1,14 +1,13 @@
 {{-- =========================================================================
-     VIEW: resources/views/company/salaries/index.blade.php
-     Penanggung Jawab: Rifqi Ahmad Fauzy (NIM 102022430023)
-     Cakupan: PBI 2.4.2 (Melaporkan Pembayaran Gaji Pekerja)
-     ========================================================================= --}}
+    VIEW: resources/views/company/salaries/index.blade.php
+    PBI 2.4.2 (Melaporkan Pembayaran Gaji Pekerja)
+    ========================================================================= --}}
 @extends('company.layouts.app')
 
 @section('title', 'Pelaporan Pembayaran Gaji Pekerja - SIkERJA')
 
 @section('content')
-<!-- Header Halaman -->
+{{-- Bagian 1: Header Halaman Pelaporan Pembayaran Gaji --}}
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
@@ -27,7 +26,7 @@
     </div>
 </div>
 
-<!-- Kartu Ringkasan Pelaporan Gaji -->
+{{-- Bagian 2: Kartu Ringkasan Status Konfirmasi Laporan Gaji --}}
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
         <div class="card h-100">
@@ -63,7 +62,7 @@
     </div>
 </div>
 
-<!-- Form Kirim Laporan Pembayaran Gaji (Sub-task 2.4.2.4 & 2.4.2.5) -->
+{{-- Bagian 3: Formulir Kirim Laporan Pembayaran Gaji (Sub-task 2.4.2.4 & 2.4.2.5) --}}
 <div class="card mb-4">
     <div class="card-header bg-white">
         <h6 class="mb-0">Formulir Laporan Pembayaran Gaji Pekerja</h6>
@@ -111,31 +110,32 @@
                     <div class="col-md-3 mb-3">
                         <label for="period_year" class="form-label">Tahun Periode <span class="text-danger">*</span></label>
                         <input type="number"
-                               id="period_year"
-                               name="period_year"
-                               min="2020"
-                               max="2035"
-                               value="{{ old('period_year', date('Y')) }}"
-                               class="form-control @error('period_year') is-invalid @enderror"
-                               required>
+                            id="period_year"
+                            name="period_year"
+                            min="2020"
+                            max="2035"
+                            value="{{ old('period_year', date('Y')) }}"
+                            class="form-control @error('period_year') is-invalid @enderror"
+                            required>
                         @error('period_year')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
                 </div>
 
+                {{-- Input nominal gaji (format titik ribuan), tanggal bayar, dan unggah slip gaji privat --}}
                 <div class="row">
                     <div class="col-md-4 mb-3">
                         <label for="amount_display" class="form-label">Nominal Gaji Dibayarkan (Rp) <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
                             <input type="text"
-                                   id="amount_display"
-                                   inputmode="numeric"
-                                   value="{{ old('reported_amount') ? number_format((float) old('reported_amount'), 0, ',', '.') : '' }}"
-                                   class="form-control @error('reported_amount') is-invalid @enderror"
-                                   placeholder="Contoh: 8.500.000"
-                                   required>
+                                id="amount_display"
+                                inputmode="numeric"
+                                value="{{ old('reported_amount') ? number_format((float) old('reported_amount'), 0, ',', '.') : '' }}"
+                                class="form-control @error('reported_amount') is-invalid @enderror"
+                                placeholder="Contoh: 8.500.000"
+                                required>
                             <input type="hidden" id="reported_amount" name="reported_amount" value="{{ old('reported_amount') }}">
                             @error('reported_amount')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -146,12 +146,12 @@
                     <div class="col-md-4 mb-3">
                         <label for="payment_date" class="form-label">Tanggal Pembayaran <span class="text-danger">*</span></label>
                         <input type="date"
-                               id="payment_date"
-                               name="payment_date"
-                               max="{{ date('Y-m-d') }}"
-                               value="{{ old('payment_date', date('Y-m-d')) }}"
-                               class="form-control @error('payment_date') is-invalid @enderror"
-                               required>
+                            id="payment_date"
+                            name="payment_date"
+                            max="{{ date('Y-m-d') }}"
+                            value="{{ old('payment_date', date('Y-m-d')) }}"
+                            class="form-control @error('payment_date') is-invalid @enderror"
+                            required>
                         @error('payment_date')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -160,10 +160,10 @@
                     <div class="col-md-4 mb-3">
                         <label for="payment_proof_file" class="form-label">Bukti Slip / Transfer Gaji (Opsional)</label>
                         <input type="file"
-                               id="payment_proof_file"
-                               name="payment_proof_file"
-                               accept=".pdf,.jpg,.jpeg,.png"
-                               class="form-control @error('payment_proof_file') is-invalid @enderror">
+                            id="payment_proof_file"
+                            name="payment_proof_file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            class="form-control @error('payment_proof_file') is-invalid @enderror">
                         <div class="form-text small">PDF, JPG, PNG (Maks. 5MB).</div>
                         @error('payment_proof_file')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -181,10 +181,11 @@
     </div>
 </div>
 
-<!-- Filter & Tabel Riwayat Laporan Pembayaran Gaji -->
+{{-- Bagian 4: Filter dan Tabel Riwayat Laporan Pembayaran Gaji --}}
 <div class="card">
     <div class="card-header bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
         <h6 class="mb-0">Riwayat Laporan Pembayaran Gaji</h6>
+        {{-- Form filter riwayat berdasarkan pekerja, bulan, dan tahun --}}
         <form action="{{ route('company.salaries.index') }}" method="GET" class="d-flex flex-wrap gap-2">
             <select name="worker_id" class="form-select form-select-sm" style="width: auto;">
                 <option value="">Semua Pekerja</option>
@@ -238,6 +239,7 @@
                             </td>
                             <td>{{ $report->payment_date?->format('d/m/Y') ?? '-' }}</td>
                             <td>
+                                {{-- Badge status konfirmasi penerimaan gaji dari pekerja --}}
                                 <span class="badge {{ $report->confirmation_badge_class }}">
                                     {{ $report->confirmation_label }}
                                 </span>
@@ -248,6 +250,7 @@
                                 @endif
                             </td>
                             <td class="text-end">
+                                {{-- Tautan unduh bukti pembayaran terproteksi kepemilikan perusahaan --}}
                                 @if ($report->payment_proof_file)
                                     <a href="{{ route('company.salaries.proof.download', $report->id) }}" class="btn btn-sm btn-outline-primary">
                                         Unduh Bukti
@@ -268,6 +271,7 @@
             </table>
         </div>
     </div>
+    {{-- Navigasi paginasi riwayat laporan gaji --}}
     @if ($reports->hasPages())
         <div class="card-footer bg-white d-flex justify-content-center">
             {{ $reports->links('pagination::bootstrap-5') }}
@@ -278,6 +282,7 @@
 
 @push('scripts')
 <script>
+    // Pengisian otomatis saran nominal sesuai gaji kesepakatan pekerja serta format titik ribuan Rupiah
     document.addEventListener('DOMContentLoaded', function () {
         const workerSelect = document.getElementById('hired_worker_id');
         const displayInput = document.getElementById('amount_display');

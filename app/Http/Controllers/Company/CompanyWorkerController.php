@@ -15,19 +15,21 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CONTROLLER: CompanyWorkerController (Epic 2 - Feature 2.4 - PBI 2.4.1)
- * Penanggung Jawab: Rifqi Ahmad Fauzy (NIM 102022430023)
- * Tugas: Mencatat Data Pekerja yang Diterima dari kandidat hasil seleksi Abyan (PBI 2.3.3).
+ * CONTROLLER: CompanyWorkerController( Feature 2.4 - PBI 2.4.1)
+ * PBI Rifqi
+ * fungsi nya untuk Mencatat Data Pekerja yang Diterima dari kandidat hasil seleksi Abyan (PBI 2.3.3).
  */
 class CompanyWorkerController extends Controller
 {
+    //ini fungsi untuk Memastikan pengguna yang mengakses controller ini memiliki peran perusahaan.
     protected function ensureCompanyUser(Request $request): void
     {
         if ($request->user()->role !== 'perusahaan') {
             abort(403, 'Akses terbatas hanya untuk akun perusahaan.');
         }
     }
-
+    
+    //ini fungsi untuk Mendapatkan profil perusahaan milik pengguna yang sedang login, atau membuat profil baru jika belum ada.
     protected function getCompanyProfile(Request $request): CompanyProfile
     {
         $user = $request->user();
@@ -43,9 +45,8 @@ class CompanyWorkerController extends Controller
     }
 
     /**
-     * Sub-task 2.4.1.1, 2.4.1.4, & 2.4.1.5:
-     * Menampilkan daftar kandidat yang sudah ditetapkan 'diterima' oleh perusahaan (PBI 2.3.3 Abyan)
-     * namun belum dicatat ke hired_workers, serta tabel seluruh pekerja resmi perusahaan.
+     * PBI 2.4.1 — Memperbarui status ketenagakerjaan pekerja (aktif, cuti, selesai, atau phk)
+     * khusus untuk pekerja milik perusahaan yang sedang login.
      */
     public function index(Request $request): View
     {
@@ -54,7 +55,7 @@ class CompanyWorkerController extends Controller
 
         $statusFilter = $request->query('status');
 
-        // 1. Ambil kandidat berstatus 'diterima' (PBI 2.3.3 Abyan) milik perusahaan ini yang BELUM dicatat ke hired_workers
+        // Ambil kandidat berstatus 'diterima' (PBI 2.3.3 Abyan) milik perusahaan ini yang BELUM dicatat ke hired_workers
         $pendingAcceptedApplications = JobApplication::query()
             ->forCompany($profile)
             ->where('status', JobApplication::STATUS_DITERIMA)
@@ -63,7 +64,7 @@ class CompanyWorkerController extends Controller
             ->latest('updated_at')
             ->get();
 
-        // 2. Ambil daftar pekerja resmi yang sudah dicatat oleh perusahaan ini
+        // Ambil daftar pekerja resmi yang sudah dicatat oleh perusahaan ini
         $workersQuery = HiredWorker::query()
             ->where('company_profile_id', $profile->id)
             ->with(['jobseeker.user', 'application.jobPosting'])
@@ -81,7 +82,7 @@ class CompanyWorkerController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // 3. Ringkasan jumlah pekerja per status
+        // Ringkasan jumlah pekerja per status
         $summary = [
             'total' => HiredWorker::where('company_profile_id', $profile->id)->count(),
             'pending_record' => $pendingAcceptedApplications->count(),
@@ -135,7 +136,7 @@ class CompanyWorkerController extends Controller
             'contract_file.max' => 'Ukuran berkas kontrak maksimal 5MB.',
         ]);
 
-        // Pastikan lamaran milik perusahaan ini & memang berstatus 'diterima' (Anti-IDOR)
+        // Pastikan lamaran milik perusahaan ini & memang berstatus 'diterima' 
         $application = JobApplication::query()
             ->with(['jobPosting', 'jobseeker.user'])
             ->findOrFail($validated['job_application_id']);
@@ -212,7 +213,8 @@ class CompanyWorkerController extends Controller
     }
 
     /**
-     * Mengunduh berkas kontrak kerja secara aman (hanya milik perusahaan sendiri).
+     * PBI 2.4.1 — Mengunduh berkas kontrak kerja dari storage privat (disk local)
+     * dengan verifikasi kepemilikan perusahaan.
      */
     public function downloadContract(Request $request, int $worker): StreamedResponse|RedirectResponse
     {

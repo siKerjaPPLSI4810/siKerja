@@ -12,10 +12,12 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
+// seeder ini untuk menambahkan data demo pekerja diterima dan laporan pembayaran gaji (Feature 2.4 - PBI 2.4.1 & 2.4.2)
+
 class CompanyWorkerSalarySprint2Seeder extends Seeder
 {
     /**
-     * Seed data demo Sprint 2 (PBI 2.4.1 & 2.4.2 - Rifqi Ahmad Fauzy).
+     * Menjalankan pengisian data demo pekerja diterima dan laporan pembayaran gaji.
      */
     public function run(): void
     {
@@ -93,7 +95,7 @@ class CompanyWorkerSalarySprint2Seeder extends Seeder
             [
                 'status' => JobApplication::STATUS_DITERIMA,
                 'offered_salary' => 12500000,
-                'applicant_notes' => 'Siap bergabung dengan tim pengembang.',
+                'applicant_notes' => 'Siap bergabung dengan tim pengembang dan memulai pekerjaan sesuai jadwal perusahaan.',
                 'applied_at' => now()->subDays(14),
             ]
         );
@@ -121,7 +123,7 @@ class CompanyWorkerSalarySprint2Seeder extends Seeder
                 'reported_amount' => 12500000,
                 'payment_date' => now()->subDays(5)->format('Y-m-d'),
                 'worker_confirmation_status' => SalaryReport::CONFIRM_SESUAI,
-                'worker_confirmation_notes' => 'Gaji diterima sesuai kesepakatan.',
+                'worker_confirmation_notes' => 'Pembayaran gaji bulan lalu telah diterima penuh sesuai kesepakatan kontrak kerja.',
                 'minimum_wage_snapshot' => 5067381,
             ]
         );
@@ -156,7 +158,7 @@ class CompanyWorkerSalarySprint2Seeder extends Seeder
             [
                 'status' => JobApplication::STATUS_DITERIMA,
                 'offered_salary' => 9500000,
-                'applicant_notes' => 'Terima kasih atas penawarannya, saya siap bekerja.',
+                'applicant_notes' => 'Terima kasih atas penawaran kerja yang diberikan, saya bersedia menerima dan siap bergabung.',
                 'applied_at' => now()->subDays(7),
             ]
         );
