@@ -158,7 +158,7 @@ class CompanyWorkerSalarySprint2Seeder extends Seeder
             [
                 'status' => JobApplication::STATUS_DITERIMA,
                 'offered_salary' => 9500000,
-                'applicant_notes' => 'Terima kasih atas penawarannya, saya siap bekerja.',
+                'applicant_notes' => 'Terima kasih atas penawaran kerja yang diberikan, saya bersedia menerima dan siap bergabung.',
                 'applied_at' => now()->subDays(7),
             ]
         );
