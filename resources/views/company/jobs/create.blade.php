@@ -1,4 +1,5 @@
-{{-- untuk PBI 2.2.1 (Membuat dan Mengajukan Lowongan Kerja)--}}
+
+{{-- PBI 2.2.1: Formulir Membuat dan Mengajukan Lowongan Kerja Baru        --}}
 @extends('company.layouts.app')
 
 @section('title', 'Buat & Ajukan Lowongan Kerja - SIkERJA')
@@ -7,6 +8,7 @@
 <div class="row justify-content-center">
     <div class="col-lg-9">
         <div class="card mb-4">
+            {{-- Header kartu formulir dan tombol kembali --}}
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
                     <h5 class="mb-0">Buat & Ajukan Lowongan Kerja</h5>
@@ -16,11 +18,12 @@
                     Kembali ke Daftar
                 </a>
             </div>
+
             <div class="card-body">
                 <form action="{{ route('company.jobs.store') }}" method="POST">
                     @csrf
 
-
+                    {{-- Informasi Utama Posisi, Bidang, dan Tipe Pekerjaan --}}
                     <div class="mb-3">
                         <label for="title" class="form-label">Judul Posisi Lowongan <span class="text-danger">*</span></label>
                         <input type="text"
@@ -34,7 +37,6 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -66,6 +68,7 @@
                         </div>
                     </div>
 
+                    {{-- Lokasi Penempatan, Pendidikan Minimum, dan Kuota --}}
                     <div class="row">
                         <div class="col-md-4 mb-3">
                             <label for="location" class="form-label">Lokasi Penempatan <span class="text-danger">*</span></label>
@@ -110,7 +113,7 @@
                         </div>
                     </div>
 
-                    
+                    {{-- Estimasi Gaji Bulanan (format titik ribuan) dan Batas Akhir Penerimaan --}}
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="salary_display" class="form-label">Estimasi Gaji Bulanan (Rp) <span class="text-danger">*</span></label>
@@ -146,7 +149,7 @@
                         </div>
                     </div>
 
-                    
+                    {{-- Deskripsi Tugas dan Kualifikasi Khusus Pelamar --}}
                     <div class="mb-3">
                         <label for="description" class="form-label">Deskripsi Tugas & Tanggung Jawab <span class="text-danger">*</span></label>
                         <textarea id="description"
@@ -173,6 +176,7 @@
                         @enderror
                     </div>
 
+                    {{-- Tombol Aksi Simpan Draf atau Ajukan ke Pengawas Kemnaker --}}
                     <div class="d-flex justify-content-end gap-2">
                         <button type="submit" name="is_draft" value="1" class="btn btn-outline-secondary">
                             Simpan Sebagai Draf
@@ -187,8 +191,10 @@
     </div>
 </div>
 @endsection
+
 @push('scripts')
 <script>
+    // Pemformatan otomatis titik ribuan pada tampilan input gaji sambil menyimpan angka murni di input hidden
     document.addEventListener('DOMContentLoaded', function () {
         const displayInput = document.getElementById('salary_display');
         const hiddenInput = document.getElementById('salary_around');
