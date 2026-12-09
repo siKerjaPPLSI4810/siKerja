@@ -149,9 +149,8 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * Sub-task 2.4.2.3 & 2.4.2.5:
-     * Memvalidasi & menyimpan laporan pembayaran gaji per periode (mencegah duplikasi periode)
-     * serta menyimpan berkas bukti pembayaran secara aman.
+     * PBI 2.4.2 (Sub-task 2.4.2.3, 2.4.2.5) — Memvalidasi dan menyimpan laporan pembayaran gaji
+     * per periode (anti-duplikasi) beserta berkas bukti slip gaji pada storage privat.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -232,7 +231,8 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * Mengunduh berkas bukti pembayaran gaji secara aman (hanya milik perusahaan sendiri).
+     * PBI 2.4.2 — Mengunduh berkas bukti pembayaran gaji dari storage privat (disk local)
+     * dengan verifikasi kepemilikan perusahaan.
      */
     public function downloadProof(Request $request, int $report): StreamedResponse|RedirectResponse
     {
