@@ -15,12 +15,12 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CONTROLLER: CompanySalaryReportController (Epic 2 - Feature 2.4 - PBI 2.4.2)
- * Penanggung Jawab: Rifqi Ahmad Fauzy (NIM 102022430023)
+ * CONTROLLER: CompanySalaryReportController (Feature 2.4 - PBI 2.4.2) rifqi
  * Tugas: Melaporkan Pembayaran Gaji Pekerja per periode agar dapat dipantau Pemerintah (Fadlan PBI 3.4.1 & 3.4.3).
  */
 class CompanySalaryReportController extends Controller
-{
+{   
+    //memastikan pengguna yang mengakses controller ini memiliki peran perusahaan.
     protected function ensureCompanyUser(Request $request): void
     {
         if ($request->user()->role !== 'perusahaan') {
@@ -28,6 +28,7 @@ class CompanySalaryReportController extends Controller
         }
     }
 
+    //mengambil profil perusahaan milik pengguna yang sedang login, atau membuat profil baru jika belum ada.
     protected function getCompanyProfile(Request $request): CompanyProfile
     {
         $user = $request->user();
@@ -43,8 +44,8 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * Mengambil snapshot UMK dari tabel regional_minimum_wages (jika datanya sudah diisi)
-     * untuk membantu pemantauan kesesuaian standar gaji oleh Admin Pemerintah (PBI 3.4.1 Fadlan).
+     * Mengambil snapshot UMK dari tabel regional_minimum_wages berdasarkan kota/provinsi perusahaan
+     * sebagai acuan pemantauan kesesuaian standar upah oleh Admin Pemerintah (PBI 3.4.1).
      */
     protected function resolveMinimumWageSnapshot(CompanyProfile $profile, int $year): ?float
     {
@@ -76,8 +77,8 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * Sub-task 2.4.2.1, 2.4.2.3, & 2.4.2.4:
-     * Menampilkan formulir pelaporan gaji dan riwayat laporan pembayaran gaji perusahaan.
+     * PBI 2.4.2 (Sub-task 2.4.2.1, 2.4.2.3, 2.4.2.4) — Menampilkan formulir pelaporan gaji,
+     * ringkasan status konfirmasi, dan riwayat laporan pembayaran gaji perusahaan.
      */
     public function index(Request $request): View
     {
