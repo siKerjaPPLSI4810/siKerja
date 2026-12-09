@@ -95,7 +95,7 @@ class CompanyWorkerSalarySprint2Seeder extends Seeder
             [
                 'status' => JobApplication::STATUS_DITERIMA,
                 'offered_salary' => 12500000,
-                'applicant_notes' => 'Siap bergabung dengan tim pengembang.',
+                'applicant_notes' => 'Siap bergabung dengan tim pengembang dan memulai pekerjaan sesuai jadwal perusahaan.',
                 'applied_at' => now()->subDays(14),
             ]
         );
@@ -123,7 +123,7 @@ class CompanyWorkerSalarySprint2Seeder extends Seeder
                 'reported_amount' => 12500000,
                 'payment_date' => now()->subDays(5)->format('Y-m-d'),
                 'worker_confirmation_status' => SalaryReport::CONFIRM_SESUAI,
-                'worker_confirmation_notes' => 'Gaji diterima sesuai kesepakatan.',
+                'worker_confirmation_notes' => 'Pembayaran gaji bulan lalu telah diterima penuh sesuai kesepakatan kontrak kerja.',
                 'minimum_wage_snapshot' => 5067381,
             ]
         );
