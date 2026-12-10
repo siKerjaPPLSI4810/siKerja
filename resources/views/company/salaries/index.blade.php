@@ -105,6 +105,7 @@
                         @error('period_month')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text small">Maksimal 1 laporan per pekerja untuk tiap bulan &amp; tahun.</div>
                     </div>
 
                     <div class="col-md-3 mb-3">
@@ -155,6 +156,7 @@
                         @error('payment_date')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text small">Tanggal pembayaran tidak boleh melebihi hari ini.</div>
                     </div>
 
                     <div class="col-md-4 mb-3">
