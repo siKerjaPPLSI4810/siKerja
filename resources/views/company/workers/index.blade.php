@@ -276,7 +276,8 @@
                             </td>
                             <td class="text-end">
                                 {{-- Form pembaruan status ketenagakerjaan (PATCH) --}}
-                                <form action="{{ route('company.workers.status.update', $worker->id) }}" method="POST" class="d-flex gap-1 justify-content-end">
+                                <form action="{{ route('company.workers.status.update', $worker->id) }}" method="POST"
+                                    class="d-flex gap-1 justify-content-end" onsubmit="return confirm('Yakin ingin memperbarui status ketenagakerjaan pekerja ini?');">
                                     @csrf
                                     @method('PATCH')
                                     <select name="employment_status" class="form-select form-select-sm" style="max-width: 135px;">

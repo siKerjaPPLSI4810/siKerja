@@ -175,7 +175,9 @@
                                     <form action="{{ route('company.jobs.toggle', $job->id) }}" method="POST" class="d-inline">
                                         @csrf
                                         @if ($job->status === 'published')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <button type="submit"
+                                                class="btn btn-sm btn-outline-danger"
+                                                onclick="return confirm('Yakin ingin menutup lowongan ini? Lowongan yang ditutup tidak akan lagi menerima lamaran baru.');">
                                                 Tutup Lowongan
                                             </button>
                                         @else

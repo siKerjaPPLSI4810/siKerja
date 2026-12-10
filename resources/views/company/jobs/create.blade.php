@@ -36,6 +36,7 @@
                         @error('title')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text small">Hanya boleh berisi huruf dan spasi (minimal 3 karakter, tanpa angka atau simbol).</div>
                     </div>
 
                     <div class="row">
@@ -82,6 +83,7 @@
                             @error('location')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
+                            <div class="form-text small">Tuliskan nama kota/wilayah hanya dengan huruf (tanpa angka).</div>
                         </div>
 
                         <div class="col-md-4 mb-3">

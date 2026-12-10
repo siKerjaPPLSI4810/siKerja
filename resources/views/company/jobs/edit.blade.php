@@ -208,3 +208,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    // Pemformatan otomatis titik ribuan pada input gaji saat mengubah lowongan sekaligus menyinkronkan input hidden
+    document.addEventListener('DOMContentLoaded', function () {
+        const displayInput = document.getElementById('salary_display');
+        const hiddenInput = document.getElementById('salary_around');
+
+        if (displayInput && hiddenInput) {
+            displayInput.addEventListener('input', function () {
+                const rawDigits = this.value.replace(/\D/g, '');
+                hiddenInput.value = rawDigits;
+                this.value = rawDigits ? rawDigits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+            });
+        }
+    });
+</script>
+@endpush
