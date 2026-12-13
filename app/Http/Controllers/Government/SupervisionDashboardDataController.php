@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Http\Controllers\Government;
+
+use App\Http\Controllers\Controller;
+use App\Services\SupervisionDashboardService;
+use Illuminate\Http\JsonResponse;
+
+class SupervisionDashboardDataController extends Controller
+{
+    /**
+     * PBI 3.5.1 - Sub-task 3.5.1.3: API data ringkasan dashboard pengawasan.
+     * Mengembalikan indikator, tren bulanan, status verifikasi perusahaan, dan ringkasan per provinsi.
+     */
+    public function index(SupervisionDashboardService $service): JsonResponse
+    {
+        return response()
+            ->json(['data' => $service->summary()])
+            ->header('Cache-Control', 'no-store, private');
+    }
+}
