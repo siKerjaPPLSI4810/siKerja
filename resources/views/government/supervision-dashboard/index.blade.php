@@ -57,13 +57,15 @@
         @endforeach
     </div>
 
-    {{-- Area grafik (diisi pada sub-task 3.5.1.4) --}}
+        {{-- Grafik (sub-task 3.5.1.4) --}}
     <div class="row g-3 mb-4">
         <div class="col-lg-7">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white fw-semibold">Tren lowongan dan lamaran per bulan</div>
-                <div class="card-body d-flex align-items-center justify-content-center text-muted" style="min-height: 260px;">
-                    Grafik akan ditampilkan di sini.
+                <div class="card-body">
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="monthly-trend-chart" role="img" aria-label="Grafik tren jumlah lowongan yang diajukan dan lamaran yang dikirim per bulan"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
@@ -110,3 +112,51 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof Chart === 'undefined') {
+                return;
+            }
+
+            const monthlyTrend = @json($monthlyTrend);
+            const trendCanvas = document.getElementById('monthly-trend-chart');
+
+            if (trendCanvas) {
+                new Chart(trendCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: monthlyTrend.labels,
+                        datasets: [
+                            {
+                                label: 'Lowongan diajukan',
+                                data: monthlyTrend.job_postings,
+                                borderColor: '#0d6efd',
+                                backgroundColor: 'rgba(13, 110, 253, 0.15)',
+                                cubicInterpolationMode: 'monotone',
+                                fill: true,
+                            },
+                            {
+                                label: 'Lamaran dikirim',
+                                data: monthlyTrend.job_applications,
+                                borderColor: '#198754',
+                                backgroundColor: 'rgba(25, 135, 84, 0.15)',
+                                cubicInterpolationMode: 'monotone',
+                                fill: true,
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                    },
+                });
+            }
+
+            // GRAFIK-VERIFIKASI
+        });
+    </script>
+@endpush
