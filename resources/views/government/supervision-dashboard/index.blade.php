@@ -77,7 +77,7 @@
         </div>
     </div>
 
-    {{-- Tabel ringkasan (diisi pada sub-task 3.5.1.4) --}}
+    {{-- Tabel ringkasan per provinsi (sub-task 3.5.1.4) --}}
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Ringkasan per provinsi</div>
         <div class="table-responsive">
@@ -88,13 +88,23 @@
                         <th scope="col" class="text-end">Pencari kerja</th>
                         <th scope="col" class="text-end">Lowongan aktif</th>
                         <th scope="col" class="text-end">Perusahaan terverifikasi</th>
-                        <th scope="col" class="text-end">Pengaduan</th>
+                        <th scope="col" class="text-end">Pengaduan belum selesai</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Data belum tersedia.</td>
-                    </tr>
+                    @forelse ($provinces as $row)
+                        <tr>
+                            <th scope="row" class="fw-normal">{{ $row['province'] }}</th>
+                            <td class="text-end">{{ number_format($row['jobseekers'], 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($row['active_jobs'], 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($row['verified_companies'], 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($row['open_complaints'], 0, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">Data belum tersedia.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
