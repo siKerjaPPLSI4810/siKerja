@@ -40,22 +40,17 @@
         </div>
     </div>
 
-    {{-- Kartu indikator utama (diisi pada sub-task 3.5.1.2 dan 3.5.1.3) --}}
-    @php
-        $indicatorPlaceholders = [
-            ['key' => 'jobseekers', 'label' => 'Pencari kerja terdaftar'],
-            ['key' => 'active_jobs', 'label' => 'Lowongan aktif'],
-            ['key' => 'verified_companies', 'label' => 'Perusahaan terverifikasi'],
-            ['key' => 'complaints', 'label' => 'Pengaduan pekerja'],
-        ];
-    @endphp
+        {{-- Kartu indikator utama (sub-task 3.5.1.2); definisi ada di SupervisionDashboardService --}}
     <div class="row g-3 mb-4">
-        @foreach ($indicatorPlaceholders as $indicator)
+        @foreach ($indicators as $key => $indicator)
             <div class="col-sm-6 col-lg-3">
-                <div class="card border-0 shadow-sm h-100" data-indicator="{{ $indicator['key'] }}">
+                <div class="card border-0 shadow-sm h-100" data-indicator="{{ $key }}">
                     <div class="card-body">
                         <p class="text-muted small mb-1">{{ $indicator['label'] }}</p>
-                        <p class="h3 mb-0">&ndash;</p>
+                        <p class="h3 mb-1" data-indicator-value>{{ number_format($indicator['value'], 0, ',', '.') }}</p>
+                        <p class="text-muted small mb-0">
+                            {{ number_format($indicator['note_value'], 0, ',', '.') }} {{ $indicator['note_label'] }}
+                        </p>
                     </div>
                 </div>
             </div>

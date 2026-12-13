@@ -3,18 +3,21 @@
 namespace App\Http\Controllers\Government;
 
 use App\Http\Controllers\Controller;
+use App\Services\SupervisionDashboardService;
 use Illuminate\Http\Response;
 
 class SupervisionDashboardController extends Controller
 {
     /**
      * PBI 3.5.1 - Melihat Dashboard Pengawasan Ketenagakerjaan.
-     * Sub-task 3.5.1.1: kerangka tampilan; data diisi pada sub-task berikutnya.
+     * Menampilkan indikator utama dari SupervisionDashboardService (sub-task 3.5.1.2).
      */
-    public function index(): Response
+    public function index(SupervisionDashboardService $service): Response
     {
         return response()
-            ->view('government.supervision-dashboard.index')
+            ->view('government.supervision-dashboard.index', [
+                'indicators' => $service->indicators(),
+            ])
             ->header('Cache-Control', 'no-store, private');
     }
 }
