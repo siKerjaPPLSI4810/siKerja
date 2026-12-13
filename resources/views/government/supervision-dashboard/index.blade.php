@@ -40,7 +40,7 @@
         </div>
     </div>
 
-        {{-- Kartu indikator utama (sub-task 3.5.1.2); definisi ada di SupervisionDashboardService --}}
+    {{-- Kartu indikator utama (sub-task 3.5.1.2); definisi ada di SupervisionDashboardService --}}
     <div class="row g-3 mb-4">
         @foreach ($indicators as $key => $indicator)
             <div class="col-sm-6 col-lg-3">
@@ -57,7 +57,7 @@
         @endforeach
     </div>
 
-        {{-- Grafik (sub-task 3.5.1.4) --}}
+    {{-- Grafik (sub-task 3.5.1.4) --}}
     <div class="row g-3 mb-4">
         <div class="col-lg-7">
             <div class="card border-0 shadow-sm h-100">
@@ -72,8 +72,16 @@
         <div class="col-lg-5">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white fw-semibold">Status verifikasi perusahaan</div>
-                <div class="card-body d-flex align-items-center justify-content-center text-muted" style="min-height: 260px;">
-                    Grafik akan ditampilkan di sini.
+                <div class="card-body">
+                    @if (array_sum($companyVerification) > 0)
+                        <div style="position: relative; height: 260px;">
+                            <canvas id="company-verification-chart" role="img" aria-label="Grafik jumlah perusahaan menurut status verifikasi"></canvas>
+                        </div>
+                    @else
+                        <div class="d-flex align-items-center justify-content-center text-muted" style="min-height: 260px;">
+                            Belum ada perusahaan terdaftar.
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -156,7 +164,26 @@
                 });
             }
 
-            // GRAFIK-VERIFIKASI
+            const companyVerification = @json($companyVerification);
+            const verificationCanvas = document.getElementById('company-verification-chart');
+
+            if (verificationCanvas) {
+                new Chart(verificationCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Menunggu pemeriksaan', 'Terverifikasi', 'Ditolak'],
+                        datasets: [{
+                            data: [companyVerification.pending, companyVerification.verified, companyVerification.rejected],
+                            backgroundColor: ['#ffc107', '#198754', '#dc3545'],
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' } },
+                    },
+                });
+            }
         });
     </script>
 @endpush
