@@ -75,6 +75,10 @@ Route::prefix('pemerintah')->name('government.')
 
         Route::get('/pencocokan-tenaga-kerja', [\App\Http\Controllers\Government\WorkforceMatchingController::class, 'index'])
             ->name('workforce-matching.index');
+            
+        // Epic 3 - Feature 3.5: Pelaporan dan Evaluasi (PBI 3.5.1 - Amirza Hasya Rahimi)
+        Route::get('/dashboard-pengawasan', [\App\Http\Controllers\Government\SupervisionDashboardController::class, 'index'])
+            ->name('supervision-dashboard.index');
 
         Route::prefix('tes-psikologi')->name('psychological-tests.')->group(function () {
             $psychController = \App\Http\Controllers\Government\PsychologicalTestManagementController::class;
