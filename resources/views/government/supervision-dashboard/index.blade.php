@@ -11,32 +11,59 @@
         <p class="text-muted mb-0">Ringkasan data pencari kerja, lowongan, perusahaan, dan pengaduan untuk mendukung pengambilan keputusan.</p>
     </div>
 
-    {{-- Filter (diaktifkan pada sub-task 3.5.1.5) --}}
+    {{-- Filter (sub-task 3.5.1.5) --}}
+    @php
+        $hasActiveFilter = $filters['period'] !== 'all' || filled($filters['province']) || filled($filters['category']);
+    @endphp
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <form class="row g-3 align-items-end" aria-label="Filter dashboard">
+            <form method="GET" action="{{ route('government.supervision-dashboard.index') }}" class="row g-3 align-items-end" aria-label="Filter dashboard">
                 <div class="col-md-3">
                     <label for="filter-period" class="form-label">Periode</label>
-                    <select id="filter-period" class="form-select" disabled>
-                        <option>Semua periode</option>
+                    <select id="filter-period" name="period" class="form-select @error('period') is-invalid @enderror">
+                        @foreach ($periodOptions as $value => $label)
+                            <option value="{{ $value }}" @selected($filters['period'] === $value)>{{ $label }}</option>
+                        @endforeach
                     </select>
+                    @error('period')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-3">
                     <label for="filter-province" class="form-label">Provinsi</label>
-                    <select id="filter-province" class="form-select" disabled>
-                        <option>Semua provinsi</option>
+                    <select id="filter-province" name="province" class="form-select @error('province') is-invalid @enderror">
+                        <option value="">Semua provinsi</option>
+                        @foreach ($filterOptions['provinces'] as $province)
+                            <option value="{{ $province }}" @selected($filters['province'] === $province)>{{ $province }}</option>
+                        @endforeach
                     </select>
+                    @error('province')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-3">
                     <label for="filter-category" class="form-label">Kategori lowongan</label>
-                    <select id="filter-category" class="form-select" disabled>
-                        <option>Semua kategori</option>
+                    <select id="filter-category" name="category" class="form-select @error('category') is-invalid @enderror">
+                        <option value="">Semua kategori</option>
+                        @foreach ($filterOptions['categories'] as $category)
+                            <option value="{{ $category }}" @selected($filters['category'] === $category)>{{ $category }}</option>
+                        @endforeach
                     </select>
+                    @error('category')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
-                <div class="col-md-3 d-grid">
-                    <button type="button" class="btn btn-primary" disabled>Terapkan filter</button>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Terapkan filter</button>
+                    @if ($hasActiveFilter)
+                        <a href="{{ route('government.supervision-dashboard.index') }}" class="btn btn-outline-secondary">Reset</a>
+                    @endif
                 </div>
             </form>
+            <p class="text-muted small mb-0 mt-3">
+                Periode dihitung dari tanggal data dibuat. Kategori hanya berlaku untuk data lowongan dan lamaran.
+                Grafik tren selalu menampilkan 6 bulan terakhir.
+            </p>
         </div>
     </div>
 
