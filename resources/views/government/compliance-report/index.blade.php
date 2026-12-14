@@ -71,8 +71,13 @@
             </div>
         @endforeach
     </div>
-    
-    {{-- Tabel laporan per perusahaan (diisi pada sub-task 3.5.2.4) --}}
+
+        {{-- Tabel laporan per perusahaan (sub-task 3.5.2.4) --}}
+    @php
+        $verificationLabels = ['verified' => 'Terverifikasi', 'pending' => 'Menunggu', 'rejected' => 'Ditolak'];
+        $resultBadges = ['no_findings' => 'bg-success', 'needs_review' => 'bg-warning text-dark', 'priority_review' => 'bg-danger'];
+        $findingLabels = collect($rules['findings'])->pluck('label', 'key');
+    @endphp
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-white fw-semibold">Laporan per perusahaan</div>
         <div class="table-responsive">
@@ -89,18 +94,49 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">Data belum tersedia.</td>
-                    </tr>
+                    @forelse ($companies as $company)
+                        <tr data-company="{{ $company['company_id'] }}">
+                            <th scope="row" class="fw-normal">
+                                <div class="fw-semibold">{{ $company['company_name'] }}</div>
+                                <div class="text-muted small">{{ $company['province'] ?: 'Provinsi tidak diketahui' }}</div>
+                            </th>
+                            <td>{{ $verificationLabels[$company['verification_status']] ?? 'Tidak diketahui' }}</td>
+                            <td class="text-end">
+                                {{ number_format($company['active_jobs'], 0, ',', '.') }}
+                                @if ($company['rejected_jobs'] > 0)
+                                    <div class="text-muted small">{{ $company['rejected_jobs'] }} ditolak</div>
+                                @endif
+                            </td>
+                            <td class="text-end">
+                                {{ $company['active_workers'] - $company['unreported_workers'] }}/{{ $company['active_workers'] }} pekerja
+                                <div class="text-muted small">{{ $company['salary_reports'] }} laporan</div>
+                            </td>
+                            <td class="text-end">{{ number_format($company['disputed_reports'], 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($company['open_complaints'], 0, ',', '.') }}</td>
+                            <td>
+                                <span class="badge {{ $resultBadges[$company['evaluation']['result']] }}" data-evaluation-result="{{ $company['evaluation']['result'] }}">
+                                    {{ $company['evaluation']['result_label'] }}
+                                </span>
+                                @if ($company['evaluation']['findings'] !== [])
+                                    <ul class="small text-muted mb-0 mt-1 ps-3">
+                                        @foreach ($company['evaluation']['findings'] as $finding)
+                                            <li>{{ $findingLabels[$finding] ?? $finding }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">Belum ada perusahaan terdaftar.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
     </div>
 
         {{-- Keterangan aturan evaluasi (sub-task 3.5.2.2); aturan berasal dari ComplianceEvaluationService --}}
-    @php
-        $resultBadges = ['no_findings' => 'bg-success', 'needs_review' => 'bg-warning text-dark', 'priority_review' => 'bg-danger'];
-    @endphp
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Cara membaca hasil evaluasi</div>
         <div class="card-body small">
