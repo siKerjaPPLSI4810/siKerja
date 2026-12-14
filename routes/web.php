@@ -109,6 +109,8 @@ Route::prefix('pemerintah')->name('government.')
             ->name('compliance-report.index');
         Route::get('/api/laporan-kepatuhan', [\App\Http\Controllers\Government\ComplianceReportDataController::class, 'index'])
             ->name('compliance-report.api.index');
+        Route::get('/laporan-kepatuhan/ekspor', \App\Http\Controllers\Government\ComplianceReportExportController::class)
+            ->name('compliance-report.export');
 
         Route::prefix('tes-psikologi')->name('psychological-tests.')->group(function () {
             $psychController = \App\Http\Controllers\Government\PsychologicalTestManagementController::class;

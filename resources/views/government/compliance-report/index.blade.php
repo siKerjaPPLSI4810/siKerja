@@ -11,7 +11,7 @@
             <h1 class="h3 mb-1">Laporan dan Evaluasi Kepatuhan Perusahaan</h1>
             <p class="text-muted mb-0">Ringkasan data lowongan, laporan gaji, dan pengaduan per perusahaan untuk menentukan perusahaan yang perlu ditinjau.</p>
         </div>
-        <button type="button" class="btn btn-outline-primary" disabled>Ekspor CSV</button>
+            <a href="{{ route('government.compliance-report.export', request()->only(['month', 'year', 'province', 'result'])) }}" class="btn btn-outline-primary">Ekspor CSV</a>
     </div>
 
         {{-- Filter (sub-task 3.5.2.5) --}}
