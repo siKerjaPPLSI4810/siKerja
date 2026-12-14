@@ -96,11 +96,32 @@
         </div>
     </div>
 
-    {{-- Keterangan aturan evaluasi (diisi pada sub-task 3.5.2.2) --}}
+        {{-- Keterangan aturan evaluasi (sub-task 3.5.2.2); aturan berasal dari ComplianceEvaluationService --}}
+    @php
+        $resultBadges = ['no_findings' => 'bg-success', 'needs_review' => 'bg-warning text-dark', 'priority_review' => 'bg-danger'];
+    @endphp
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Cara membaca hasil evaluasi</div>
-        <div class="card-body text-muted small">
-            Aturan evaluasi akan ditampilkan di sini.
+        <div class="card-body small">
+            <p class="text-muted mb-2">Setiap perusahaan dievaluasi per bulan dan tahun. Satu temuan dihitung untuk setiap kondisi berikut:</p>
+            <ol class="mb-3">
+                @foreach ($rules['findings'] as $finding)
+                    <li><strong>{{ $finding['label'] }}</strong>: {{ $finding['rule'] }}</li>
+                @endforeach
+            </ol>
+            <p class="text-muted mb-2">Hasil evaluasi ditentukan dari jumlah temuan:</p>
+            <ul class="list-unstyled mb-3">
+                @foreach ($rules['results'] as $result)
+                    <li class="mb-1">
+                        <span class="badge {{ $resultBadges[$result['key']] }}">{{ $result['label'] }}</span>
+                        {{ $result['rule'] }}
+                    </li>
+                @endforeach
+            </ul>
+            <p class="text-muted mb-0">
+                Hasil evaluasi adalah penanda untuk ditinjau, bukan vonis pelanggaran.
+                Data lowongan ditampilkan sebagai informasi dan tidak dihitung sebagai temuan.
+            </p>
         </div>
     </div>
 @endsection
