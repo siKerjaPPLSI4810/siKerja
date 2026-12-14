@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Government;
 
+use App\Services\ComplianceEvaluationService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * PBI 3.5.2 - Sub-task 3.5.2.3: validasi periode laporan kepatuhan (bulan dan tahun).
+ * Sub-task 3.5.2.5: validasi filter provinsi dan hasil evaluasi.
  * Rentang tahun mengikuti batas input laporan gaji perusahaan (2020-2035).
  */
 class ComplianceReportRequest extends FormRequest
@@ -24,6 +27,8 @@ class ComplianceReportRequest extends FormRequest
         return [
             'month' => ['nullable', 'integer', 'between:1,12'],
             'year' => ['nullable', 'integer', 'between:'.self::MIN_YEAR.','.self::MAX_YEAR],
+            'province' => ['nullable', 'string', 'max:100'],
+            'result' => ['nullable', 'string', Rule::in(array_keys(ComplianceEvaluationService::RESULT_LABELS))],
         ];
     }
 
@@ -34,6 +39,8 @@ class ComplianceReportRequest extends FormRequest
             'month.between' => 'Bulan harus antara 1 dan 12.',
             'year.integer' => 'Tahun harus berupa angka.',
             'year.between' => 'Tahun harus antara '.self::MIN_YEAR.' dan '.self::MAX_YEAR.'.',
+            'province.max' => 'Nama provinsi maksimal 100 karakter.',
+            'result.in' => 'Pilihan hasil evaluasi tidak valid.',
         ];
     }
 
@@ -47,6 +54,19 @@ class ComplianceReportRequest extends FormRequest
         return [
             'month' => (int) ($this->validated('month') ?? now()->month),
             'year' => (int) ($this->validated('year') ?? now()->year),
+        ];
+    }
+
+    /**
+     * Filter tambahan; nilai kosong berarti tidak difilter.
+     *
+     * @return array{province: ?string, result: ?string}
+     */
+    public function filters(): array
+    {
+        return [
+            'province' => filled($this->validated('province')) ? trim((string) $this->validated('province')) : null,
+            'result' => filled($this->validated('result')) ? (string) $this->validated('result') : null,
         ];
     }
 }

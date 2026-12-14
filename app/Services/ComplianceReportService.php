@@ -31,10 +31,16 @@ class ComplianceReportService
      * Laporan lengkap satu periode: daftar perusahaan beserta evaluasinya dan ringkasan jumlah per hasil.
      *
      * @return array{period: array{month: int, year: int, label: string}, summary: array<string, int>, companies: list<array<string, mixed>>, generated_at: string}
+         /**
+     * Laporan lengkap satu periode: daftar perusahaan beserta evaluasinya dan ringkasan jumlah per hasil.
+     * Sub-task 3.5.2.5: filter provinsi mempersempit perusahaan yang dievaluasi, sedangkan filter hasil
+     * evaluasi hanya mempersempit daftar perusahaan (ringkasan tetap menghitung semua hasil).
+     *
+     * @return array{period: array{month: int, year: int, label: string}, filters: array{province: ?string, result: ?string}, summary: array<string, int>, companies: list<array<string, mixed>>, generated_at: string}
      */
-    public function report(int $month, int $year): array
+    public function report(int $month, int $year, ?string $province = null, ?string $result = null): array
     {
-        $companies = $this->companies($month, $year);
+        $companies = $this->companies($month, $year, $province);
 
         return [
             'period' => [
@@ -42,24 +48,46 @@ class ComplianceReportService
                 'year' => $year,
                 'label' => Carbon::create($year, $month, 1)->locale('id')->translatedFormat('F Y'),
             ],
+            'filters' => [
+                'province' => $province,
+                'result' => $result,
+            ],
             'summary' => $this->summarize($companies),
-            'companies' => $companies,
+            'companies' => $result === null
+                ? $companies
+                : array_values(array_filter($companies, fn (array $company): bool => $company['evaluation']['result'] === $result)),
             'generated_at' => now()->toIso8601String(),
         ];
     }
 
     /**
+     * Daftar provinsi perusahaan untuk pilihan filter.
+     *
+     * @return list<string>
+     */
+    public function provinceOptions(): array
+    {
+        return CompanyProfile::query()
+            ->whereNotNull('province')
+            ->where('province', '!=', '')
+            ->distinct()
+            ->orderBy('province')
+            ->pluck('province')
+            ->all();
+    }
+    /**
      * Data dan hasil evaluasi setiap perusahaan terdaftar untuk satu periode.
      *
      * @return list<array<string, mixed>>
      */
-    public function companies(int $month, int $year): array
+    public function companies(int $month, int $year, ?string $province = null): array
     {
         $periodStart = Carbon::create($year, $month, 1)->startOfMonth();
         $periodEnd = $periodStart->copy()->endOfMonth();
 
         /** @var \Illuminate\Database\Eloquent\Collection<int, CompanyProfile> $companies */
         $companies = CompanyProfile::query()
+            ->when($province, fn ($query, string $province) => $query->where('province', $province))
             ->orderBy('company_name')
             ->orderBy('id')
             ->get(['id', 'company_name', 'province', 'verification_status']);
