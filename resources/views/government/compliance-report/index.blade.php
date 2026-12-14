@@ -49,28 +49,29 @@
         </div>
     </div>
 
-    {{-- Ringkasan evaluasi (diisi pada sub-task 3.5.2.4) --}}
+        {{-- Ringkasan evaluasi (sub-task 3.5.2.4) --}}
     @php
-        $summaryPlaceholders = [
+        $summaryCards = [
             ['key' => 'total', 'label' => 'Perusahaan dievaluasi', 'class' => 'text-body'],
             ['key' => 'no_findings', 'label' => 'Tanpa temuan', 'class' => 'text-success'],
             ['key' => 'needs_review', 'label' => 'Perlu ditinjau', 'class' => 'text-warning'],
             ['key' => 'priority_review', 'label' => 'Prioritas tinjauan', 'class' => 'text-danger'],
         ];
     @endphp
+    <p class="text-muted mb-2">Periode laporan: <strong class="text-body">{{ $period['label'] }}</strong></p>
     <div class="row g-3 mb-4">
-        @foreach ($summaryPlaceholders as $card)
+        @foreach ($summaryCards as $card)
             <div class="col-sm-6 col-lg-3">
                 <div class="card border-0 shadow-sm h-100" data-summary="{{ $card['key'] }}">
                     <div class="card-body">
                         <p class="text-muted small mb-1">{{ $card['label'] }}</p>
-                        <p class="h3 mb-0 {{ $card['class'] }}">&ndash;</p>
+                        <p class="h3 mb-0 {{ $card['class'] }}" data-summary-value>{{ number_format($summary[$card['key']], 0, ',', '.') }}</p>
                     </div>
                 </div>
             </div>
         @endforeach
     </div>
-
+    
     {{-- Tabel laporan per perusahaan (diisi pada sub-task 3.5.2.4) --}}
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-white fw-semibold">Laporan per perusahaan</div>
