@@ -14,38 +14,70 @@
         <button type="button" class="btn btn-outline-primary" disabled>Ekspor CSV</button>
     </div>
 
-    {{-- Filter (diaktifkan pada sub-task 3.5.2.5) --}}
+        {{-- Filter (sub-task 3.5.2.5) --}}
+    @php
+        $isCurrentPeriod = $period['month'] === now()->month && $period['year'] === now()->year;
+        $hasActiveFilter = ! $isCurrentPeriod || filled($filters['province']) || filled($filters['result']);
+    @endphp
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <form class="row g-3 align-items-end" aria-label="Filter laporan kepatuhan">
+            <form method="GET" action="{{ route('government.compliance-report.index') }}" class="row g-3 align-items-end" aria-label="Filter laporan kepatuhan">
                 <div class="col-md-2">
                     <label for="filter-month" class="form-label">Bulan</label>
-                    <select id="filter-month" class="form-select" disabled>
-                        <option>Bulan ini</option>
+                    <select id="filter-month" name="month" class="form-select @error('month') is-invalid @enderror">
+                        @foreach ($monthOptions as $value => $label)
+                            <option value="{{ $value }}" @selected($period['month'] === $value)>{{ $label }}</option>
+                        @endforeach
                     </select>
+                    @error('month')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-2">
                     <label for="filter-year" class="form-label">Tahun</label>
-                    <select id="filter-year" class="form-select" disabled>
-                        <option>Tahun ini</option>
+                    <select id="filter-year" name="year" class="form-select @error('year') is-invalid @enderror">
+                        @foreach ($yearOptions as $year)
+                            <option value="{{ $year }}" @selected($period['year'] === $year)>{{ $year }}</option>
+                        @endforeach
                     </select>
+                    @error('year')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-3">
                     <label for="filter-province" class="form-label">Provinsi</label>
-                    <select id="filter-province" class="form-select" disabled>
-                        <option>Semua provinsi</option>
+                    <select id="filter-province" name="province" class="form-select @error('province') is-invalid @enderror">
+                        <option value="">Semua provinsi</option>
+                        @foreach ($provinceOptions as $province)
+                            <option value="{{ $province }}" @selected($filters['province'] === $province)>{{ $province }}</option>
+                        @endforeach
                     </select>
+                    @error('province')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-3">
                     <label for="filter-evaluation" class="form-label">Hasil evaluasi</label>
-                    <select id="filter-evaluation" class="form-select" disabled>
-                        <option>Semua hasil</option>
+                    <select id="filter-evaluation" name="result" class="form-select @error('result') is-invalid @enderror">
+                        <option value="">Semua hasil</option>
+                        @foreach ($resultOptions as $value => $label)
+                            <option value="{{ $value }}" @selected($filters['result'] === $value)>{{ $label }}</option>
+                        @endforeach
                     </select>
+                    @error('result')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
-                <div class="col-md-2 d-grid">
-                    <button type="button" class="btn btn-primary" disabled>Terapkan filter</button>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Terapkan</button>
+                    @if ($hasActiveFilter)
+                        <a href="{{ route('government.compliance-report.index') }}" class="btn btn-outline-secondary">Reset</a>
+                    @endif
                 </div>
             </form>
+            <p class="text-muted small mb-0 mt-3">
+                Filter hasil evaluasi hanya menyaring tabel. Kartu ringkasan tetap menghitung semua hasil pada periode dan provinsi yang dipilih.
+            </p>
         </div>
     </div>
 
@@ -128,7 +160,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">Belum ada perusahaan terdaftar.</td>
+                            <td colspan="7" class="text-center text-muted py-4">Tidak ada perusahaan yang sesuai dengan filter.</td>
                         </tr>
                     @endforelse
                 </tbody>
