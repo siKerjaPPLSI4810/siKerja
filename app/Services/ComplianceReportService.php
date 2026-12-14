@@ -58,6 +58,7 @@ class ComplianceReportService
         $periodStart = Carbon::create($year, $month, 1)->startOfMonth();
         $periodEnd = $periodStart->copy()->endOfMonth();
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, CompanyProfile> $companies */
         $companies = CompanyProfile::query()
             ->orderBy('company_name')
             ->orderBy('id')
