@@ -107,6 +107,8 @@ Route::prefix('pemerintah')->name('government.')
         // Epic 3 - Feature 3.5: Pelaporan dan Evaluasi (PBI 3.5.2 - Amirza Hasya Rahimi)
         Route::get('/laporan-kepatuhan', [\App\Http\Controllers\Government\ComplianceReportController::class, 'index'])
             ->name('compliance-report.index');
+        Route::get('/api/laporan-kepatuhan', [\App\Http\Controllers\Government\ComplianceReportDataController::class, 'index'])
+            ->name('compliance-report.api.index');
 
         Route::prefix('tes-psikologi')->name('psychological-tests.')->group(function () {
             $psychController = \App\Http\Controllers\Government\PsychologicalTestManagementController::class;
