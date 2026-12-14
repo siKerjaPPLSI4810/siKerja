@@ -19,6 +19,7 @@
             @php
                 $navTitle = match (true) {
                     request()->routeIs('government.supervision-dashboard.*') => 'Dashboard Pengawasan',
+                    request()->routeIs('government.compliance-report.*') => 'Laporan Kepatuhan',
                     request()->routeIs('government.workforce-statistics.*') => 'Statistik Pencari Kerja',
                     request()->routeIs('government.workforce-matching.*') => 'Pencocokan Tenaga Kerja',
                     request()->routeIs('government.psychological-tests.*') => 'Tes Psikologi Standar',
@@ -34,6 +35,9 @@
             @can('access-government')
                 @if (Route::has('government.supervision-dashboard.index'))
                     <a class="btn btn-sm {{ request()->routeIs('government.supervision-dashboard.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.supervision-dashboard.index') }}" @if (request()->routeIs('government.supervision-dashboard.*')) aria-current="page" @endif>Dashboard Pengawasan</a>
+                @endif
+                @if (Route::has('government.compliance-report.index'))
+                    <a class="btn btn-sm {{ request()->routeIs('government.compliance-report.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.compliance-report.index') }}" @if (request()->routeIs('government.compliance-report.*')) aria-current="page" @endif>Laporan Kepatuhan</a>
                 @endif
                 @if (Route::has('government.workforce-statistics.index'))
                     <a class="btn btn-sm {{ request()->routeIs('government.workforce-statistics.*') ? 'btn-light text-primary fw-semibold' : 'btn-outline-light' }}" href="{{ route('government.workforce-statistics.index') }}" @if (request()->routeIs('government.workforce-statistics.*')) aria-current="page" @endif>Statistik Pencari Kerja</a>
