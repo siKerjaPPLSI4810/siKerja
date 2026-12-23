@@ -24,13 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) use ($isComplaintApi, $isComplaintWeb): void {
         $middleware->trimStrings(except: [$isComplaintApi, $isComplaintWeb]);
 
-        $middleware->redirectGuestsTo(function (Request $request): string {
-            if ($request->is('perusahaan*')) {
-                return route('company.login');
-            }
-
-            return route('login');
-        });
+        $middleware->redirectGuestsTo(fn (): string => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions) use ($isComplaintApi, $isComplaintWeb): void {
         $salaryMonitoringPath = 'pemerintah/api/monitoring-laporan-gaji';
