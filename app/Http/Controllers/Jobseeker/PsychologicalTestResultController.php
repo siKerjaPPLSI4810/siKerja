@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Jobseeker;
 
 use App\Http\Controllers\Controller;
 use App\Models\PsychologicalTestAttempt;
+use App\Services\PsychologicalTestConfigurableScoring;
 use App\Services\PsychologicalTestPracticeScoring;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -32,11 +33,19 @@ class PsychologicalTestResultController extends Controller
 
                 if (Schema::hasColumn('psychological_test_results', 'scoring_version')
                     && Schema::hasColumn('psychological_test_attempts', 'scoring_version')) {
+                    $supportedVersions = [
+                        PsychologicalTestPracticeScoring::VERSION,
+                        PsychologicalTestConfigurableScoring::VERSION,
+                    ];
+                    $resultColumns = ['psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'category_scores', 'scoring_version', 'passed_standard', 'assessment_summary'];
+                    if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
+                        $resultColumns[] = 'scoring_snapshot';
+                    }
                     $history->addSelect('psychological_test_id', 'scoring_version')->with([
                         'result' => fn (HasOne $result) => $result
                             ->where('jobseeker_profile_id', $profile->id)
-                            ->where('scoring_version', PsychologicalTestPracticeScoring::VERSION)
-                            ->select('psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'category_scores'),
+                            ->whereIn('scoring_version', $supportedVersions)
+                            ->select($resultColumns),
                     ]);
                 }
             }

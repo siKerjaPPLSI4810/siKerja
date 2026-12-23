@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Jobseeker;
 
 use App\Http\Controllers\Controller;
+use App\Models\PsychologicalTest;
 use App\Models\PsychologicalTestAttempt;
+use App\Services\PsychologicalTestConfigurableScoring;
+use App\Services\PsychologicalTestPracticeScoring;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PsychologicalTestController extends Controller
 {
@@ -21,10 +26,46 @@ class PsychologicalTestController extends Controller
             abort_unless(is_string($attemptId) && ctype_digit($attemptId) && $profile !== null, 404);
 
             $attempt = PsychologicalTestAttempt::whereBelongsTo($profile)->findOrFail($attemptId);
-            $view = $attempt->submitted_at === null ? 'attempt' : 'submitted';
 
-            return response()->view("jobseeker.psychological-test.{$view}", ['attempt' => $attempt])
-                ->header('Cache-Control', 'no-store');
+            if ($attempt->submitted_at === null) {
+                return response()->view('jobseeker.psychological-test.attempt', ['attempt' => $attempt])
+                    ->header('Cache-Control', 'no-store');
+            }
+
+            $assessmentAvailable = false;
+            $practiceResult = null;
+
+            if (Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')) {
+                $resultQuery = $attempt->result()
+                    ->where('jobseeker_profile_id', $profile->id)
+                    ->where('psychological_test_id', $attempt->psychological_test_id);
+
+                $assessmentAvailable = (clone $resultQuery)->exists();
+
+                $supportedVersions = [
+                    PsychologicalTestPracticeScoring::VERSION,
+                    PsychologicalTestConfigurableScoring::VERSION,
+                ];
+
+                if ($assessmentAvailable
+                    && Schema::hasColumn('psychological_test_results', 'scoring_version')
+                    && Schema::hasColumn('psychological_test_attempts', 'scoring_version')
+                    && in_array($attempt->scoring_version, $supportedVersions, true)) {
+                    $resultColumns = ['id', 'psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'category_scores', 'scoring_version', 'passed_standard', 'assessment_summary'];
+                    if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
+                        $resultColumns[] = 'scoring_snapshot';
+                    }
+                    $practiceResult = $resultQuery
+                        ->where('scoring_version', $attempt->scoring_version)
+                        ->first($resultColumns);
+                }
+            }
+
+            return response()->view('jobseeker.psychological-test.submitted', [
+                'attempt' => $attempt,
+                'assessmentAvailable' => $assessmentAvailable,
+                'practiceResult' => $practiceResult,
+            ])->header('Cache-Control', 'no-store');
         }
 
         $test = DB::table('psychological_tests')
@@ -39,19 +80,68 @@ class PsychologicalTestController extends Controller
             ->orderBy('id')
             ->first();
 
+        $activeAttempt = null;
         $latestSubmission = null;
+        $configurationNotice = null;
 
-        if ($profile !== null && DB::connection()->getSchemaBuilder()->hasColumn('psychological_test_attempts', 'submitted_at')) {
-            $latestSubmission = PsychologicalTestAttempt::whereBelongsTo($profile)
+        if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
+            $activeAttempt = PsychologicalTestAttempt::whereBelongsTo($profile)
+                ->whereNull('submitted_at')
+                ->withCount(['questions', 'answers'])
+                ->orderByDesc('id')
+                ->get()
+                ->first(fn (PsychologicalTestAttempt $attempt): bool => ! $attempt->hasExpired());
+
+            $latestQuery = PsychologicalTestAttempt::whereBelongsTo($profile)
                 ->whereNotNull('submitted_at')
+                ->select('id', 'psychological_test_id', 'test_title', 'submitted_at');
+
+            if (Schema::hasColumn('psychological_test_attempts', 'scoring_version')
+                && Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')
+                && Schema::hasColumn('psychological_test_results', 'scoring_version')) {
+                $supportedVersions = [
+                    PsychologicalTestPracticeScoring::VERSION,
+                    PsychologicalTestConfigurableScoring::VERSION,
+                ];
+                $latestColumns = ['psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'scoring_version', 'passed_standard'];
+                if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
+                    $latestColumns[] = 'scoring_snapshot';
+                }
+                $latestQuery->addSelect('scoring_version')->with([
+                    'result' => fn (HasOne $result) => $result
+                        ->where('jobseeker_profile_id', $profile->id)
+                        ->whereIn('scoring_version', $supportedVersions)
+                        ->select($latestColumns),
+                ]);
+            }
+
+            $latestSubmission = $latestQuery
                 ->orderByDesc('submitted_at')
                 ->orderByDesc('id')
-                ->first(['id', 'test_title']);
+                ->first();
+        }
+
+        if ($test !== null && (int) $test->question_count > 0 && $activeAttempt === null
+            && Schema::hasColumn('psychological_tests', 'scoring_version')) {
+            $activeModel = PsychologicalTest::query()
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->first(['id', 'scoring_version']);
+
+            $supportedVersions = [
+                PsychologicalTestPracticeScoring::VERSION,
+                PsychologicalTestConfigurableScoring::VERSION,
+            ];
+            if ($activeModel !== null && ! in_array($activeModel->scoring_version, $supportedVersions, true)) {
+                $configurationNotice = 'Versi penilaian paket tes ini belum ditetapkan oleh pengelola pemerintah. Sesi baru baru dapat dimulai setelah konfigurasi penilaian diaktifkan.';
+            }
         }
 
         return view('jobseeker.psychological-test.show', [
             'test' => $test,
+            'activeAttempt' => $activeAttempt,
             'latestSubmission' => $latestSubmission,
+            'configurationNotice' => $configurationNotice,
         ]);
     }
 }
