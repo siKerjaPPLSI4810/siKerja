@@ -159,63 +159,26 @@ class CompanyAuthController extends Controller
     }
 
     /**
-     * Menampilkan halaman masuk akun perusahaan.
+     * Mengalihkan ke halaman masuk tunggal SIkERJA.
      */
-    public function showLogin(): View
+    public function showLogin(): RedirectResponse
     {
-        return view('company.auth.login');
+        return redirect()->route('login');
     }
 
     /**
-     * Masuk ke portal perusahaan.
+     * Masuk melalui pengendali autentikasi tunggal SIkERJA.
      */
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ], [
-            'email.required' => 'Alamat email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'password.required' => 'Kata sandi wajib diisi.',
-        ]);
-
-        $user = User::where('email', $credentials['email'])->first();
-
-        if ($user && $user->role !== 'perusahaan') {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors([
-                    'email' => 'Akun ini bukan akun perusahaan. Silakan masuk melalui portal pencari kerja.',
-                ]);
-        }
-
-        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'role' => 'perusahaan'], $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            return redirect()
-                ->intended(route('company.profile.index'))
-                ->with('status', 'Selamat datang kembali di Portal Perusahaan SIkERJA.');
-        }
-
-        return back()
-            ->withInput($request->only('email'))
-            ->withErrors([
-                'email' => 'Email atau kata sandi yang Anda masukkan tidak sesuai.',
-            ]);
+        return app(\App\Http\Controllers\AuthController::class)->login($request);
     }
 
     /**
-     * Keluar dari portal perusahaan.
+     * Keluar dari sesi SIkERJA.
      */
     public function logout(Request $request): RedirectResponse
     {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect()
-            ->route('company.login')
-            ->with('status', 'Anda telah berhasil keluar dari portal perusahaan.');
+        return app(\App\Http\Controllers\AuthController::class)->logout($request);
     }
 }

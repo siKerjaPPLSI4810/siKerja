@@ -123,53 +123,19 @@ class JobseekerAuthController extends Controller
             ->with('status', 'Pendaftaran berhasil! Identitas Anda dengan NIK '.$validated['nik'].' telah terverifikasi.');
     }
 
-    public function showLogin(): View
+    public function showLogin(): RedirectResponse
     {
-        return view('jobseeker.auth.login');
+        return redirect()->route('login');
     }
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ], [
-            'email.required' => 'Alamat email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'password.required' => 'Kata sandi wajib diisi.',
-        ]);
-
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            $user = Auth::user();
-            if ($user && $user->role === 'pemerintah' && $user->is_active) {
-                return redirect()
-                    ->intended(route('government.workforce-statistics.index'))
-                    ->with('status', 'Selamat datang di portal Admin Pemerintah SIkERJA.');
-            }
-
-            return redirect()
-                ->intended(route('jobseeker.profile.index'))
-                ->with('status', 'Selamat datang kembali di portal Pencari Kerja SIkERJA.');
-        }
-
-        return back()
-            ->withInput($request->only('email'))
-            ->withErrors([
-                'email' => 'Email atau kata sandi yang Anda masukkan tidak sesuai.',
-            ]);
+        return app(\App\Http\Controllers\AuthController::class)->login($request);
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect()
-            ->route('jobseeker.login')
-            ->with('status', 'Anda telah keluar dari akun pencari kerja.');
+        return app(\App\Http\Controllers\AuthController::class)->logout($request);
     }
 }
 
