@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyProfile;
 use App\Models\HiredWorker;
 use App\Models\SalaryReport;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -15,12 +17,14 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CONTROLLER: CompanySalaryReportController (Feature 2.4 - PBI 2.4.2) rifqi
- * Tugas: Melaporkan Pembayaran Gaji Pekerja per periode agar dapat dipantau Pemerintah (Fadlan PBI 3.4.1 & 3.4.3).
+ * CONTROLLER: CompanySalaryReportController
+ * Feature 2.4 - PBI 2.4.2 (Rifqi Ahmad Fauzy).
+ * Melaporkan pembayaran gaji pekerja per periode
+ * agar dapat dipantau oleh Pemerintah.
  */
 class CompanySalaryReportController extends Controller
-{   
-    //memastikan pengguna yang mengakses controller ini memiliki peran perusahaan.
+{
+    // Memastikan pengguna memiliki peran perusahaan.
     protected function ensureCompanyUser(Request $request): void
     {
         if ($request->user()->role !== 'perusahaan') {
@@ -28,7 +32,7 @@ class CompanySalaryReportController extends Controller
         }
     }
 
-    //mengambil profil perusahaan milik pengguna yang sedang login, atau membuat profil baru jika belum ada.
+    // Mengambil atau membuat profil perusahaan.
     protected function getCompanyProfile(Request $request): CompanyProfile
     {
         $user = $request->user();
@@ -44,11 +48,13 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * Mengambil snapshot UMK dari tabel regional_minimum_wages berdasarkan kota/provinsi perusahaan
-     * sebagai acuan pemantauan kesesuaian standar upah oleh Admin Pemerintah (PBI 3.4.1).
+     * Mengambil snapshot upah minimum berdasarkan
+     * kota atau provinsi perusahaan.
      */
-    protected function resolveMinimumWageSnapshot(CompanyProfile $profile, int $year): ?float
-    {
+    protected function resolveMinimumWageSnapshot(
+        CompanyProfile $profile,
+        int $year
+    ): ?float {
         if ($profile->city) {
             $byCity = DB::table('regional_minimum_wages')
                 ->where('city', 'like', '%'.$profile->city.'%')
@@ -77,48 +83,20 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * PBI 2.4.2 (Sub-task 2.4.2.1, 2.4.2.3, 2.4.2.4) — Menampilkan formulir pelaporan gaji,
-     * ringkasan status konfirmasi, dan riwayat laporan pembayaran gaji perusahaan.
+     * PBI 2.4.2 - Menampilkan halaman pelaporan gaji.
      */
     public function index(Request $request): View
     {
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
-        $workerFilter = $request->query('worker_id');
-        $monthFilter = $request->query('period_month');
-        $yearFilter = $request->query('period_year');
+        $filters = $this->resolveReportFilters($request);
 
-        // Daftar pekerja perusahaan yang dapat dipilih pada form pelaporan gaji
-        $workers = HiredWorker::query()
-            ->where('company_profile_id', $profile->id)
-            ->with('jobseeker.user')
-            ->orderByRaw("CASE WHEN employment_status = 'aktif' THEN 0 ELSE 1 END")
-            ->orderByDesc('id')
-            ->get();
-
-        // Riwayat laporan gaji milik perusahaan ini (dengan filter opsional)
         $reportsQuery = SalaryReport::query()
             ->where('company_profile_id', $profile->id)
             ->with(['hiredWorker.jobseeker.user']);
 
-        if (is_numeric($workerFilter)) {
-            $reportsQuery->where('hired_worker_id', (int) $workerFilter);
-        } else {
-            $workerFilter = null;
-        }
-
-        if (is_numeric($monthFilter) && (int) $monthFilter >= 1 && (int) $monthFilter <= 12) {
-            $reportsQuery->where('period_month', (int) $monthFilter);
-        } else {
-            $monthFilter = null;
-        }
-
-        if (is_numeric($yearFilter) && (int) $yearFilter >= 2020 && (int) $yearFilter <= 2035) {
-            $reportsQuery->where('period_year', (int) $yearFilter);
-        } else {
-            $yearFilter = null;
-        }
+        $this->applyReportFilters($reportsQuery, $filters);
 
         $reports = $reportsQuery
             ->orderByDesc('period_year')
@@ -127,44 +105,155 @@ class CompanySalaryReportController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // Ringkasan laporan gaji perusahaan
-        $summary = [
-            'total' => SalaryReport::where('company_profile_id', $profile->id)->count(),
-            'pending' => SalaryReport::where('company_profile_id', $profile->id)->where('worker_confirmation_status', SalaryReport::CONFIRM_PENDING)->count(),
-            'sesuai' => SalaryReport::where('company_profile_id', $profile->id)->where('worker_confirmation_status', SalaryReport::CONFIRM_SESUAI)->count(),
-            'tidak_sesuai' => SalaryReport::where('company_profile_id', $profile->id)->where('worker_confirmation_status', SalaryReport::CONFIRM_TIDAK_SESUAI)->count(),
-        ];
-
         return view('company.salaries.index', [
             'user' => $request->user(),
             'profile' => $profile,
-            'workers' => $workers,
+            'workers' => $this->getCompanyWorkers($profile),
             'reports' => $reports,
-            'summary' => $summary,
+            'summary' => $this->getReportSummary($profile),
             'monthNames' => SalaryReport::MONTH_NAMES,
-            'workerFilter' => $workerFilter,
-            'monthFilter' => $monthFilter,
-            'yearFilter' => $yearFilter,
+            'workerFilter' => $filters['worker'],
+            'monthFilter' => $filters['month'],
+            'yearFilter' => $filters['year'],
         ]);
     }
 
+    // Mengambil daftar pekerja milik perusahaan.
+    private function getCompanyWorkers(
+        CompanyProfile $profile
+    ): Collection {
+        return HiredWorker::query()
+            ->where('company_profile_id', $profile->id)
+            ->with('jobseeker.user')
+            ->orderByRaw("CASE WHEN employment_status = 'aktif' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    // Memeriksa dan menormalisasi filter laporan gaji.
+    private function resolveReportFilters(Request $request): array
+    {
+        $worker = $request->query('worker_id');
+        $month = $request->query('period_month');
+        $year = $request->query('period_year');
+
+        return [
+            'worker' => is_numeric($worker) ? $worker : null,
+            'month' => $this->isValidPeriodFilter($month, 1, 12)
+                ? $month : null,
+            'year' => $this->isValidPeriodFilter($year, 2020, 2035)
+                ? $year : null,
+        ];
+    }
+
+    // Memastikan filter periode berada dalam rentang yang valid.
+    private function isValidPeriodFilter(
+        mixed $value,
+        int $minimum,
+        int $maximum
+    ): bool {
+        return is_numeric($value)
+            && (int) $value >= $minimum
+            && (int) $value <= $maximum;
+    }
+
+    // Menerapkan filter pada query riwayat laporan gaji.
+    private function applyReportFilters(
+        Builder $query,
+        array $filters
+    ): void {
+        $columns = [
+            'worker' => 'hired_worker_id',
+            'month' => 'period_month',
+            'year' => 'period_year',
+        ];
+
+        foreach ($columns as $filter => $column) {
+            if ($filters[$filter] !== null) {
+                $query->where($column, (int) $filters[$filter]);
+            }
+        }
+    }
+
+    // Menghitung ringkasan status konfirmasi laporan gaji.
+    private function getReportSummary(
+        CompanyProfile $profile
+    ): array {
+        $query = SalaryReport::query()
+            ->where('company_profile_id', $profile->id);
+
+        return [
+            'total' => (clone $query)->count(),
+            'pending' => (clone $query)
+                ->where('worker_confirmation_status', SalaryReport::CONFIRM_PENDING)
+                ->count(),
+            'sesuai' => (clone $query)
+                ->where('worker_confirmation_status', SalaryReport::CONFIRM_SESUAI)
+                ->count(),
+            'tidak_sesuai' => (clone $query)
+                ->where('worker_confirmation_status', SalaryReport::CONFIRM_TIDAK_SESUAI)
+                ->count(),
+        ];
+    }
+
     /**
-     * PBI 2.4.2 (Sub-task 2.4.2.3, 2.4.2.5) — Memvalidasi dan menyimpan laporan pembayaran gaji
-     * per periode (anti-duplikasi) beserta berkas bukti slip gaji pada storage privat.
+     * PBI 2.4.2 - Memvalidasi dan menyimpan
+     * laporan pembayaran gaji pekerja.
      */
     public function store(Request $request): RedirectResponse
     {
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
-        $validated = $request->validate([
+        $validated = $this->validateSalaryReport($request);
+
+        $worker = $this->findCompanyWorker(
+            $profile,
+            (int) $validated['hired_worker_id']
+        );
+
+        $monthName = SalaryReport::MONTH_NAMES[(int) $validated['period_month']]
+            ?? $validated['period_month'];
+
+        if ($this->hasDuplicateReport($worker, $validated)) {
+            return back()
+                ->withInput()
+                ->with('error', "Laporan pembayaran gaji untuk {$worker->jobseeker->user?->name} periode {$monthName} {$validated['period_year']} sudah pernah dikirim.");
+        }
+
+        $proofPath = $this->storePaymentProof($request);
+
+        $this->createSalaryReport(
+            $profile,
+            $worker,
+            $validated,
+            $proofPath
+        );
+
+        $workerName = $worker->jobseeker->user?->name ?? 'Pekerja';
+
+        return redirect()
+            ->route('company.salaries.index')
+            ->with('status', "Laporan pembayaran gaji {$workerName} periode {$monthName} {$validated['period_year']} berhasil disimpan dan tersedia untuk pemantauan pemerintah.");
+    }
+
+    // Memvalidasi seluruh input laporan pembayaran gaji.
+    private function validateSalaryReport(Request $request): array
+    {
+        return $request->validate([
             'hired_worker_id' => ['required', 'integer', 'exists:hired_workers,id'],
             'period_month' => ['required', 'integer', 'between:1,12'],
             'period_year' => ['required', 'integer', 'min:2020', 'max:2035'],
             'reported_amount' => ['required', 'numeric', 'min:1', 'max:999999999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'payment_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-        ], [
+        ], $this->salaryReportValidationMessages());
+    }
+
+    // Menyediakan pesan kesalahan validasi laporan gaji.
+    private function salaryReportValidationMessages(): array
+    {
+        return [
             'hired_worker_id.required' => 'Silakan pilih pekerja yang akan dilaporkan pembayaran gajinya.',
             'hired_worker_id.exists' => 'Data pekerja tidak ditemukan.',
             'period_month.required' => 'Bulan periode pembayaran wajib dipilih.',
@@ -181,36 +270,54 @@ class CompanySalaryReportController extends Controller
             'payment_date.before_or_equal' => 'Tanggal pembayaran tidak boleh melebihi hari ini.',
             'payment_proof_file.mimes' => 'Bukti pembayaran hanya boleh berformat PDF, JPG, JPEG, atau PNG.',
             'payment_proof_file.max' => 'Ukuran berkas bukti pembayaran maksimal 5MB.',
-        ]);
+        ];
+    }
 
-        // Pastikan pekerja memang milik perusahaan yang sedang login (Anti-IDOR)
-        $worker = HiredWorker::query()
+    // Memastikan pekerja merupakan milik perusahaan (Anti-IDOR).
+    private function findCompanyWorker(
+        CompanyProfile $profile,
+        int $workerId
+    ): HiredWorker {
+        return HiredWorker::query()
             ->with('jobseeker.user')
             ->where('company_profile_id', $profile->id)
-            ->findOrFail($validated['hired_worker_id']);
+            ->findOrFail($workerId);
+    }
 
-        // Validasi anti-duplikasi: 1 pekerja hanya boleh 1 laporan per (bulan, tahun)
-        $alreadyReported = SalaryReport::query()
+    // Memeriksa duplikasi laporan pekerja pada periode yang sama.
+    private function hasDuplicateReport(
+        HiredWorker $worker,
+        array $validated
+    ): bool {
+        return SalaryReport::query()
             ->where('hired_worker_id', $worker->id)
             ->where('period_month', $validated['period_month'])
             ->where('period_year', $validated['period_year'])
             ->exists();
+    }
 
-        if ($alreadyReported) {
-            $monthName = SalaryReport::MONTH_NAMES[(int) $validated['period_month']] ?? $validated['period_month'];
-
-            return back()
-                ->withInput()
-                ->with('error', "Laporan pembayaran gaji untuk {$worker->jobseeker->user?->name} periode {$monthName} {$validated['period_year']} sudah pernah dikirim.");
+    // Menyimpan bukti pembayaran pada storage privat.
+    private function storePaymentProof(Request $request): string|false|null
+    {
+        if (! $request->hasFile('payment_proof_file')) {
+            return null;
         }
 
-        // Simpan bukti slip gaji ke storage privat (local) jika diunggah
-        $proofPath = null;
-        if ($request->hasFile('payment_proof_file')) {
-            $proofPath = $request->file('payment_proof_file')->store('salary_proofs', 'local');
-        }
+        return $request->file('payment_proof_file')
+            ->store('salary_proofs', 'local');
+    }
 
-        $wageSnapshot = $this->resolveMinimumWageSnapshot($profile, (int) $validated['period_year']);
+    // Menyimpan laporan gaji beserta snapshot upah minimum.
+    private function createSalaryReport(
+        CompanyProfile $profile,
+        HiredWorker $worker,
+        array $validated,
+        string|false|null $proofPath
+    ): void {
+        $wageSnapshot = $this->resolveMinimumWageSnapshot(
+            $profile,
+            (int) $validated['period_year']
+        );
 
         SalaryReport::create([
             'hired_worker_id' => $worker->id,
@@ -223,21 +330,16 @@ class CompanySalaryReportController extends Controller
             'worker_confirmation_status' => SalaryReport::CONFIRM_PENDING,
             'minimum_wage_snapshot' => $wageSnapshot,
         ]);
-
-        $monthName = SalaryReport::MONTH_NAMES[(int) $validated['period_month']] ?? $validated['period_month'];
-        $workerName = $worker->jobseeker->user?->name ?? 'Pekerja';
-
-        return redirect()
-            ->route('company.salaries.index')
-            ->with('status', "Laporan pembayaran gaji {$workerName} periode {$monthName} {$validated['period_year']} berhasil disimpan dan tersedia untuk pemantauan pemerintah.");
     }
 
     /**
-     * PBI 2.4.2 — Mengunduh berkas bukti pembayaran gaji dari storage privat (disk local)
+     * PBI 2.4.2 - Mengunduh bukti pembayaran gaji
      * dengan verifikasi kepemilikan perusahaan.
      */
-    public function downloadProof(Request $request, int $report): StreamedResponse|RedirectResponse
-    {
+    public function downloadProof(
+        Request $request,
+        int $report
+    ): StreamedResponse|RedirectResponse {
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
@@ -254,6 +356,9 @@ class CompanySalaryReportController extends Controller
         $workerSlug = Str::slug($salaryReport->hiredWorker->jobseeker->user?->name ?? 'pekerja');
         $filename = "SlipGaji_{$workerSlug}_{$salaryReport->period_month}_{$salaryReport->period_year}.{$ext}";
 
-        return Storage::disk('local')->download($salaryReport->payment_proof_file, $filename);
+        return Storage::disk('local')->download(
+            $salaryReport->payment_proof_file,
+            $filename
+        );
     }
 }
