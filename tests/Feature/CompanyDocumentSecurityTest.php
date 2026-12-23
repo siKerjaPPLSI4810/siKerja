@@ -105,7 +105,7 @@ class CompanyDocumentSecurityTest extends TestCase
         $role ? $response->assertForbidden() : $response->assertRedirect(route('login'));
         $ownerResponse = $this->get(route('company.profile.document.download', ['companyProfile' => $victim->id, 'path' => $victim->company_document_path]));
         if (! $role) {
-            $ownerResponse->assertRedirect(route('company.login'));
+            $ownerResponse->assertRedirect(route('login'));
         } elseif ($role === 'perusahaan') {
             $ownerResponse->assertRedirect()->assertSessionHas('error');
         } else {

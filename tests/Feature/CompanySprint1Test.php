@@ -248,9 +248,9 @@ class CompanySprint1Test extends TestCase
      */
     public function test_pbi_2_1_2_non_company_user_cannot_access_company_profile(): void
     {
-        // Tamu (guest) dialihkan ke login
+        // Tamu (guest) dialihkan ke halaman login tunggal
         $guestResponse = $this->get(route('company.profile.index'));
-        $guestResponse->assertRedirect(route('company.login'));
+        $guestResponse->assertRedirect(route('login'));
 
         // Akun pencari kerja mendapatkan 403 Forbidden
         $jobseeker = User::factory()->create(['role' => 'pencari_kerja']);
