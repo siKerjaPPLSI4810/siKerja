@@ -22,8 +22,22 @@ class PsychologicalTestConfigurationValidator
         if ($questions->isEmpty()) {
             $this->reject($test, 'no_questions', message: 'Paket tes psikologi belum memiliki soal.');
         }
-        if ($test->scoring_version !== PsychologicalTestPracticeScoring::VERSION) {
+        $supportedVersions = [
+            PsychologicalTestPracticeScoring::VERSION,
+            PsychologicalTestConfigurableScoring::VERSION,
+        ];
+        if (! in_array($test->scoring_version, $supportedVersions, true)) {
             $this->reject($test, 'unsupported_scoring_version', message: 'Versi penilaian paket tes belum dikonfigurasi atau belum didukung. Hubungi pengelola tes.');
+        }
+
+        $configurableMode = null;
+        if ($test->scoring_version === PsychologicalTestConfigurableScoring::VERSION) {
+            try {
+                $normalizedConfig = PsychologicalTestConfigurableScoring::normalizeConfig($test->scoring_config);
+                $configurableMode = $normalizedConfig['calculation_mode'];
+            } catch (DomainException $exception) {
+                $this->reject($test, 'invalid_scoring_config', message: $exception->getMessage());
+            }
         }
         if (! $this->text($test->title, 255)) {
             $this->reject($test, 'invalid_text', field: 'title');
@@ -70,10 +84,22 @@ class PsychologicalTestConfigurationValidator
             ];
         }
 
-        foreach ($categories as $range) {
-            $this->validateRange($test, $range['minimum'], $range['maximum']);
+        if ($configurableMode === PsychologicalTestConfigurableScoring::MODE_PERCENTAGE_MAX) {
+            foreach ($categories as $range) {
+                if (! is_int($range['maximum']) || $range['maximum'] <= 0) {
+                    $this->reject($test, 'invalid_score_range');
+                }
+            }
+            $totalMaximum = array_sum(array_column($categories, 'maximum'));
+            if (! is_int($totalMaximum) || $totalMaximum <= 0) {
+                $this->reject($test, 'invalid_score_range');
+            }
+        } else {
+            foreach ($categories as $range) {
+                $this->validateRange($test, $range['minimum'], $range['maximum']);
+            }
+            $this->validateRange($test, array_sum(array_column($categories, 'minimum')), array_sum(array_column($categories, 'maximum')));
         }
-        $this->validateRange($test, array_sum(array_column($categories, 'minimum')), array_sum(array_column($categories, 'maximum')));
 
         return $snapshots;
     }
