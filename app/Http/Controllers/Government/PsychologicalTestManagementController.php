@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Government;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Government\SavePsychologicalQuestionRequest;
 use App\Http\Requests\Government\SavePsychologicalTestRequest;
+use App\Http\Requests\Government\UpdatePsychologicalScoringRuleRequest;
 use App\Models\PsychologicalQuestion;
 use App\Models\PsychologicalTest;
+use App\Services\PsychologicalTestConfigurableScoring;
 use App\Services\PsychologicalTestManagementService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +26,7 @@ class PsychologicalTestManagementController extends Controller
             ->get();
 
         $servedPackage = $service->currentServedPackage();
+        $activeCount = $tests->where('is_active', true)->count();
 
         $readinessMap = $tests->mapWithKeys(fn (PsychologicalTest $test): array => [
             $test->id => $service->evaluateReadiness($test, $test->questions),
@@ -33,6 +36,7 @@ class PsychologicalTestManagementController extends Controller
             ->view('government.psychological-tests.index', [
                 'tests' => $tests,
                 'servedPackage' => $servedPackage,
+                'activeCount' => $activeCount,
                 'readinessMap' => $readinessMap,
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
             ])
@@ -44,6 +48,8 @@ class PsychologicalTestManagementController extends Controller
         return response()
             ->view('government.psychological-tests.create', [
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
+                'calculationModes' => PsychologicalTestConfigurableScoring::CALCULATION_MODES,
+                'scoringConfig' => PsychologicalTestConfigurableScoring::defaults(),
             ])
             ->header('Cache-Control', 'no-store, private');
     }
@@ -63,7 +69,18 @@ class PsychologicalTestManagementController extends Controller
         $psychologicalTest->loadCount(['attempts', 'results']);
 
         $servedPackage = $service->currentServedPackage();
+        $activeCount = PsychologicalTest::query()->where('is_active', true)->count();
         $readiness = $service->evaluateReadiness($psychologicalTest, $psychologicalTest->questions);
+
+        $recentAttempts = $psychologicalTest->attempts()
+            ->with([
+                'jobseekerProfile.user:id,name,email',
+                'result',
+            ])
+            ->withCount(['questions', 'answers'])
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get();
 
         $existingCategories = $psychologicalTest->questions
             ->pluck('category')
@@ -80,8 +97,12 @@ class PsychologicalTestManagementController extends Controller
                 'test' => $psychologicalTest,
                 'isServedInPbi131' => $servedPackage !== null && $servedPackage->id === $psychologicalTest->id,
                 'servedPackage' => $servedPackage,
+                'activeCount' => $activeCount,
                 'readiness' => $readiness,
+                'recentAttempts' => $recentAttempts,
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
+                'calculationModes' => PsychologicalTestConfigurableScoring::CALCULATION_MODES,
+                'scoringConfig' => PsychologicalTestConfigurableScoring::normalizeConfig($psychologicalTest->scoring_config),
                 'categorySuggestions' => $existingCategories,
                 'nextOrder' => $nextOrder,
             ])
@@ -94,6 +115,8 @@ class PsychologicalTestManagementController extends Controller
             ->view('government.psychological-tests.edit', [
                 'test' => $psychologicalTest,
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
+                'calculationModes' => PsychologicalTestConfigurableScoring::CALCULATION_MODES,
+                'scoringConfig' => PsychologicalTestConfigurableScoring::normalizeConfig($psychologicalTest->scoring_config),
             ])
             ->header('Cache-Control', 'no-store, private');
     }
@@ -110,6 +133,18 @@ class PsychologicalTestManagementController extends Controller
             ->with('status', 'Konfigurasi dan aturan penilaian paket "'.$updated->title.'" berhasil diperbarui.');
     }
 
+    public function updateScoringRule(
+        UpdatePsychologicalScoringRuleRequest $request,
+        PsychologicalTest $psychologicalTest,
+        PsychologicalTestManagementService $service
+    ): RedirectResponse {
+        $updated = $service->updateScoringRule($psychologicalTest, $request->validated());
+
+        return redirect()
+            ->route('government.psychological-tests.show', ['psychologicalTest' => $updated->id])
+            ->with('status', 'Aturan penilaian paket "'.$updated->title.'" berhasil diperbarui untuk sesi baru.');
+    }
+
     public function toggleActive(PsychologicalTest $psychologicalTest, PsychologicalTestManagementService $service): RedirectResponse
     {
         $updated = $service->toggleActive($psychologicalTest);
@@ -118,6 +153,15 @@ class PsychologicalTestManagementController extends Controller
         return redirect()
             ->back()
             ->with('status', 'Status paket "'.$updated->title.'" berhasil '.$stateLabel.'.');
+    }
+
+    public function setPrimary(PsychologicalTest $psychologicalTest, PsychologicalTestManagementService $service): RedirectResponse
+    {
+        $updated = $service->setPrimaryActive($psychologicalTest);
+
+        return redirect()
+            ->back()
+            ->with('status', 'Paket "'.$updated->title.'" kini menjadi satu-satunya paket aktif utama untuk portal pencari kerja.');
     }
 
     public function destroy(PsychologicalTest $psychologicalTest, PsychologicalTestManagementService $service): RedirectResponse
