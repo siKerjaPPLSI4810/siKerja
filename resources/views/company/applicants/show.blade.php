@@ -269,6 +269,65 @@
                 </table>
             </div>
         </div>
+
+        <!-- Ringkasan Hasil Tes Psikologi Pelamar (Integrasi PBI 1.3.1 & 1.3.2) -->
+        <div class="card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Hasil Tes Psikologi Pelamar</h6>
+                @if (($latestPsychSubmission ?? null) !== null && $latestPsychSubmission->result !== null && $latestPsychSubmission->result->psychological_test_id === $latestPsychSubmission->psychological_test_id)
+                    @php
+                        $applicantScaleMax = $latestPsychSubmission->result->scoring_snapshot['scale_max'] ?? 100;
+                    @endphp
+                    <span class="badge bg-primary">Skor: {{ $latestPsychSubmission->result->total_score }} / {{ $applicantScaleMax }}</span>
+                @else
+                    <span class="badge bg-light text-muted border">Belum Ada</span>
+                @endif
+            </div>
+            <div class="card-body">
+                @if (($latestPsychSubmission ?? null) !== null && $latestPsychSubmission->result !== null && $latestPsychSubmission->result->psychological_test_id === $latestPsychSubmission->psychological_test_id)
+                    @php
+                        $applicantScaleMax = $latestPsychSubmission->result->scoring_snapshot['scale_max'] ?? 100;
+                        $isApplicantCustomRule = $latestPsychSubmission->result->scoring_version === \App\Services\PsychologicalTestConfigurableScoring::VERSION;
+                    @endphp
+                    <div class="small mb-2">
+                        <div class="fw-semibold">{{ $latestPsychSubmission->test_title }}</div>
+                        <div class="text-muted">
+                            Dikumpulkan pada {{ $latestPsychSubmission->submitted_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB
+                        </div>
+                        @if ($latestPsychSubmission->result->passed_standard === true)
+                            <div class="fw-semibold text-success mt-1">Status: Memenuhi Standar</div>
+                        @elseif ($latestPsychSubmission->result->passed_standard === false)
+                            <div class="fw-semibold text-warning mt-1">Status: Belum Memenuhi Standar</div>
+                        @endif
+                    </div>
+                    @if (is_array($latestPsychSubmission->result->category_scores) && count($latestPsychSubmission->result->category_scores) > 0)
+                        <table class="table table-bordered table-sm small mb-2">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Kategori</th>
+                                    <th class="text-end" style="width: 30%;">Skor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($latestPsychSubmission->result->category_scores as $category => $score)
+                                    <tr>
+                                        <td>{{ $category }}</td>
+                                        <td class="text-end fw-semibold">{{ $score }} / {{ $applicantScaleMax }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                    <div class="text-muted" style="font-size: 0.78rem;">
+                        {{ $isApplicantCustomRule ? ($latestPsychSubmission->result->assessment_summary ?? 'Penilaian berdasarkan aturan konfigurasi admin pemerintah.') : 'Skor latihan internal siKERJA (skala 1–100); bukan asesmen psikologi resmi pemerintah.' }}
+                    </div>
+                @else
+                    <p class="text-muted small mb-0">
+                        Pelamar belum memiliki hasil tes psikologi yang dinilai.
+                    </p>
+                @endif
+            </div>
+        </div>
     </div>
 
     <!-- Kolom Kanan: Profil & CV Pelamar (PBI 2.3.1) -->
