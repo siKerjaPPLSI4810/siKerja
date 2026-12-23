@@ -8,9 +8,15 @@ use App\Models\JobseekerEducation;
 use App\Models\JobseekerExperience;
 use App\Models\JobseekerProfile;
 use App\Models\JobseekerSkill;
+use App\Models\PsychologicalTest;
+use App\Models\PsychologicalTestAttempt;
 use App\Services\NikVerificationService;
+use App\Services\PsychologicalTestConfigurableScoring;
+use App\Services\PsychologicalTestPracticeScoring;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class JobseekerProfileController extends Controller
@@ -41,6 +47,50 @@ class JobseekerProfileController extends Controller
 
         $completeness = $profile->calculateCompleteness();
 
+        $activePsychAttempt = null;
+        $latestPsychSubmission = null;
+        $hasActivePsychPackage = PsychologicalTest::query()
+            ->where('is_active', true)
+            ->whereHas('questions')
+            ->exists();
+
+        if (Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
+            $activePsychAttempt = PsychologicalTestAttempt::whereBelongsTo($profile)
+                ->whereNull('submitted_at')
+                ->withCount(['questions', 'answers'])
+                ->orderByDesc('id')
+                ->get()
+                ->first(fn (PsychologicalTestAttempt $attempt): bool => ! $attempt->hasExpired());
+
+            $latestQuery = PsychologicalTestAttempt::whereBelongsTo($profile)
+                ->whereNotNull('submitted_at')
+                ->select('id', 'psychological_test_id', 'test_title', 'submitted_at');
+
+            if (Schema::hasColumn('psychological_test_attempts', 'scoring_version')
+                && Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')
+                && Schema::hasColumn('psychological_test_results', 'scoring_version')) {
+                $supportedVersions = [
+                    PsychologicalTestPracticeScoring::VERSION,
+                    PsychologicalTestConfigurableScoring::VERSION,
+                ];
+                $latestColumns = ['psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'category_scores', 'scoring_version', 'passed_standard'];
+                if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
+                    $latestColumns[] = 'scoring_snapshot';
+                }
+                $latestQuery->addSelect('scoring_version')->with([
+                    'result' => fn (HasOne $result) => $result
+                        ->where('jobseeker_profile_id', $profile->id)
+                        ->whereIn('scoring_version', $supportedVersions)
+                        ->select($latestColumns),
+                ]);
+            }
+
+            $latestPsychSubmission = $latestQuery
+                ->orderByDesc('submitted_at')
+                ->orderByDesc('id')
+                ->first();
+        }
+
         return view('jobseeker.profile.index', [
             'user' => $request->user(),
             'profile' => $profile,
@@ -48,6 +98,9 @@ class JobseekerProfileController extends Controller
             'nikInspection' => $nikInspection,
             'provinces' => NikVerificationService::PROVINCE_CODES,
             'activeTab' => $request->query('tab', 'data-diri'),
+            'activePsychAttempt' => $activePsychAttempt,
+            'latestPsychSubmission' => $latestPsychSubmission,
+            'hasActivePsychPackage' => $hasActivePsychPackage,
         ]);
     }
 
