@@ -8,7 +8,10 @@ use DomainException;
 
 class PsychologicalTestAssessment
 {
-    public function __construct(private PsychologicalTestPracticeScoring $practiceScoring) {}
+    public function __construct(
+        private PsychologicalTestPracticeScoring $practiceScoring,
+        private PsychologicalTestConfigurableScoring $configurableScoring = new PsychologicalTestConfigurableScoring,
+    ) {}
 
     public function assess(PsychologicalTestAttempt $attempt): PsychologicalTestResult
     {
@@ -30,7 +33,10 @@ class PsychologicalTestAssessment
             }
 
             $scores = match ($attempt->scoring_version) {
-                PsychologicalTestPracticeScoring::VERSION => $this->practiceScoring->calculate($attempt),
+                PsychologicalTestPracticeScoring::VERSION => $this->practiceScoring->calculate($attempt) + [
+                    'passed_standard' => null,
+                ],
+                PsychologicalTestConfigurableScoring::VERSION => $this->configurableScoring->calculate($attempt),
                 default => throw new DomainException('Versi aturan penilaian sesi belum tersedia.'),
             };
 
@@ -38,7 +44,6 @@ class PsychologicalTestAssessment
                 'jobseeker_profile_id' => $attempt->jobseeker_profile_id,
                 'psychological_test_id' => $attempt->psychological_test_id,
                 'scoring_version' => $attempt->scoring_version,
-                'passed_standard' => null,
                 'completed_at' => $attempt->submitted_at,
             ]);
         }, 3);
