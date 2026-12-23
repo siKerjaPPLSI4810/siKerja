@@ -197,22 +197,63 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * PBI 2.4.2 (Sub-task 2.4.2.3, 2.4.2.5) — Memvalidasi dan menyimpan laporan pembayaran gaji
-     * per periode (anti-duplikasi) beserta berkas bukti slip gaji pada storage privat.
+     * PBI 2.4.2 - Memvalidasi dan menyimpan
+     * laporan pembayaran gaji pekerja.
      */
     public function store(Request $request): RedirectResponse
     {
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
-        $validated = $request->validate([
+        $validated = $this->validateSalaryReport($request);
+
+        $worker = $this->findCompanyWorker(
+            $profile,
+            (int) $validated['hired_worker_id']
+        );
+
+        $monthName = SalaryReport::MONTH_NAMES[(int) $validated['period_month']]
+            ?? $validated['period_month'];
+
+        if ($this->hasDuplicateReport($worker, $validated)) {
+            return back()
+                ->withInput()
+                ->with('error', "Laporan pembayaran gaji untuk {$worker->jobseeker->user?->name} periode {$monthName} {$validated['period_year']} sudah pernah dikirim.");
+        }
+
+        $proofPath = $this->storePaymentProof($request);
+
+        $this->createSalaryReport(
+            $profile,
+            $worker,
+            $validated,
+            $proofPath
+        );
+
+        $workerName = $worker->jobseeker->user?->name ?? 'Pekerja';
+
+        return redirect()
+            ->route('company.salaries.index')
+            ->with('status', "Laporan pembayaran gaji {$workerName} periode {$monthName} {$validated['period_year']} berhasil disimpan dan tersedia untuk pemantauan pemerintah.");
+    }
+
+    // Memvalidasi seluruh input laporan pembayaran gaji.
+    private function validateSalaryReport(Request $request): array
+    {
+        return $request->validate([
             'hired_worker_id' => ['required', 'integer', 'exists:hired_workers,id'],
             'period_month' => ['required', 'integer', 'between:1,12'],
             'period_year' => ['required', 'integer', 'min:2020', 'max:2035'],
             'reported_amount' => ['required', 'numeric', 'min:1', 'max:999999999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'payment_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-        ], [
+        ], $this->salaryReportValidationMessages());
+    }
+
+    // Menyediakan pesan kesalahan validasi laporan gaji.
+    private function salaryReportValidationMessages(): array
+    {
+        return [
             'hired_worker_id.required' => 'Silakan pilih pekerja yang akan dilaporkan pembayaran gajinya.',
             'hired_worker_id.exists' => 'Data pekerja tidak ditemukan.',
             'period_month.required' => 'Bulan periode pembayaran wajib dipilih.',
@@ -229,36 +270,54 @@ class CompanySalaryReportController extends Controller
             'payment_date.before_or_equal' => 'Tanggal pembayaran tidak boleh melebihi hari ini.',
             'payment_proof_file.mimes' => 'Bukti pembayaran hanya boleh berformat PDF, JPG, JPEG, atau PNG.',
             'payment_proof_file.max' => 'Ukuran berkas bukti pembayaran maksimal 5MB.',
-        ]);
+        ];
+    }
 
-        // Pastikan pekerja memang milik perusahaan yang sedang login (Anti-IDOR)
-        $worker = HiredWorker::query()
+    // Memastikan pekerja merupakan milik perusahaan (Anti-IDOR).
+    private function findCompanyWorker(
+        CompanyProfile $profile,
+        int $workerId
+    ): HiredWorker {
+        return HiredWorker::query()
             ->with('jobseeker.user')
             ->where('company_profile_id', $profile->id)
-            ->findOrFail($validated['hired_worker_id']);
+            ->findOrFail($workerId);
+    }
 
-        // Validasi anti-duplikasi: 1 pekerja hanya boleh 1 laporan per (bulan, tahun)
-        $alreadyReported = SalaryReport::query()
+    // Memeriksa duplikasi laporan pekerja pada periode yang sama.
+    private function hasDuplicateReport(
+        HiredWorker $worker,
+        array $validated
+    ): bool {
+        return SalaryReport::query()
             ->where('hired_worker_id', $worker->id)
             ->where('period_month', $validated['period_month'])
             ->where('period_year', $validated['period_year'])
             ->exists();
+    }
 
-        if ($alreadyReported) {
-            $monthName = SalaryReport::MONTH_NAMES[(int) $validated['period_month']] ?? $validated['period_month'];
-
-            return back()
-                ->withInput()
-                ->with('error', "Laporan pembayaran gaji untuk {$worker->jobseeker->user?->name} periode {$monthName} {$validated['period_year']} sudah pernah dikirim.");
+    // Menyimpan bukti pembayaran pada storage privat.
+    private function storePaymentProof(Request $request): string|false|null
+    {
+        if (! $request->hasFile('payment_proof_file')) {
+            return null;
         }
 
-        // Simpan bukti slip gaji ke storage privat (local) jika diunggah
-        $proofPath = null;
-        if ($request->hasFile('payment_proof_file')) {
-            $proofPath = $request->file('payment_proof_file')->store('salary_proofs', 'local');
-        }
+        return $request->file('payment_proof_file')
+            ->store('salary_proofs', 'local');
+    }
 
-        $wageSnapshot = $this->resolveMinimumWageSnapshot($profile, (int) $validated['period_year']);
+    // Menyimpan laporan gaji beserta snapshot upah minimum.
+    private function createSalaryReport(
+        CompanyProfile $profile,
+        HiredWorker $worker,
+        array $validated,
+        string|false|null $proofPath
+    ): void {
+        $wageSnapshot = $this->resolveMinimumWageSnapshot(
+            $profile,
+            (int) $validated['period_year']
+        );
 
         SalaryReport::create([
             'hired_worker_id' => $worker->id,
@@ -271,21 +330,16 @@ class CompanySalaryReportController extends Controller
             'worker_confirmation_status' => SalaryReport::CONFIRM_PENDING,
             'minimum_wage_snapshot' => $wageSnapshot,
         ]);
-
-        $monthName = SalaryReport::MONTH_NAMES[(int) $validated['period_month']] ?? $validated['period_month'];
-        $workerName = $worker->jobseeker->user?->name ?? 'Pekerja';
-
-        return redirect()
-            ->route('company.salaries.index')
-            ->with('status', "Laporan pembayaran gaji {$workerName} periode {$monthName} {$validated['period_year']} berhasil disimpan dan tersedia untuk pemantauan pemerintah.");
     }
 
     /**
-     * PBI 2.4.2 — Mengunduh berkas bukti pembayaran gaji dari storage privat (disk local)
+     * PBI 2.4.2 - Mengunduh bukti pembayaran gaji
      * dengan verifikasi kepemilikan perusahaan.
      */
-    public function downloadProof(Request $request, int $report): StreamedResponse|RedirectResponse
-    {
+    public function downloadProof(
+        Request $request,
+        int $report
+    ): StreamedResponse|RedirectResponse {
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
@@ -302,6 +356,9 @@ class CompanySalaryReportController extends Controller
         $workerSlug = Str::slug($salaryReport->hiredWorker->jobseeker->user?->name ?? 'pekerja');
         $filename = "SlipGaji_{$workerSlug}_{$salaryReport->period_month}_{$salaryReport->period_year}.{$ext}";
 
-        return Storage::disk('local')->download($salaryReport->payment_proof_file, $filename);
+        return Storage::disk('local')->download(
+            $salaryReport->payment_proof_file,
+            $filename
+        );
     }
 }
