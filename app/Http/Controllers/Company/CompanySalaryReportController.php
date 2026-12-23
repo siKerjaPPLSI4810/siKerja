@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyProfile;
 use App\Models\HiredWorker;
 use App\Models\SalaryReport;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -15,12 +17,14 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CONTROLLER: CompanySalaryReportController (Feature 2.4 - PBI 2.4.2) rifqi
- * Tugas: Melaporkan Pembayaran Gaji Pekerja per periode agar dapat dipantau Pemerintah (Fadlan PBI 3.4.1 & 3.4.3).
+ * CONTROLLER: CompanySalaryReportController
+ * Feature 2.4 - PBI 2.4.2 (Rifqi Ahmad Fauzy).
+ * Melaporkan pembayaran gaji pekerja per periode
+ * agar dapat dipantau oleh Pemerintah.
  */
 class CompanySalaryReportController extends Controller
-{   
-    //memastikan pengguna yang mengakses controller ini memiliki peran perusahaan.
+{
+    // Memastikan pengguna memiliki peran perusahaan.
     protected function ensureCompanyUser(Request $request): void
     {
         if ($request->user()->role !== 'perusahaan') {
@@ -28,7 +32,7 @@ class CompanySalaryReportController extends Controller
         }
     }
 
-    //mengambil profil perusahaan milik pengguna yang sedang login, atau membuat profil baru jika belum ada.
+    // Mengambil atau membuat profil perusahaan.
     protected function getCompanyProfile(Request $request): CompanyProfile
     {
         $user = $request->user();
@@ -44,11 +48,13 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * Mengambil snapshot UMK dari tabel regional_minimum_wages berdasarkan kota/provinsi perusahaan
-     * sebagai acuan pemantauan kesesuaian standar upah oleh Admin Pemerintah (PBI 3.4.1).
+     * Mengambil snapshot upah minimum berdasarkan
+     * kota atau provinsi perusahaan.
      */
-    protected function resolveMinimumWageSnapshot(CompanyProfile $profile, int $year): ?float
-    {
+    protected function resolveMinimumWageSnapshot(
+        CompanyProfile $profile,
+        int $year
+    ): ?float {
         if ($profile->city) {
             $byCity = DB::table('regional_minimum_wages')
                 ->where('city', 'like', '%'.$profile->city.'%')
@@ -77,48 +83,20 @@ class CompanySalaryReportController extends Controller
     }
 
     /**
-     * PBI 2.4.2 (Sub-task 2.4.2.1, 2.4.2.3, 2.4.2.4) — Menampilkan formulir pelaporan gaji,
-     * ringkasan status konfirmasi, dan riwayat laporan pembayaran gaji perusahaan.
+     * PBI 2.4.2 - Menampilkan halaman pelaporan gaji.
      */
     public function index(Request $request): View
     {
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
-        $workerFilter = $request->query('worker_id');
-        $monthFilter = $request->query('period_month');
-        $yearFilter = $request->query('period_year');
+        $filters = $this->resolveReportFilters($request);
 
-        // Daftar pekerja perusahaan yang dapat dipilih pada form pelaporan gaji
-        $workers = HiredWorker::query()
-            ->where('company_profile_id', $profile->id)
-            ->with('jobseeker.user')
-            ->orderByRaw("CASE WHEN employment_status = 'aktif' THEN 0 ELSE 1 END")
-            ->orderByDesc('id')
-            ->get();
-
-        // Riwayat laporan gaji milik perusahaan ini (dengan filter opsional)
         $reportsQuery = SalaryReport::query()
             ->where('company_profile_id', $profile->id)
             ->with(['hiredWorker.jobseeker.user']);
 
-        if (is_numeric($workerFilter)) {
-            $reportsQuery->where('hired_worker_id', (int) $workerFilter);
-        } else {
-            $workerFilter = null;
-        }
-
-        if (is_numeric($monthFilter) && (int) $monthFilter >= 1 && (int) $monthFilter <= 12) {
-            $reportsQuery->where('period_month', (int) $monthFilter);
-        } else {
-            $monthFilter = null;
-        }
-
-        if (is_numeric($yearFilter) && (int) $yearFilter >= 2020 && (int) $yearFilter <= 2035) {
-            $reportsQuery->where('period_year', (int) $yearFilter);
-        } else {
-            $yearFilter = null;
-        }
+        $this->applyReportFilters($reportsQuery, $filters);
 
         $reports = $reportsQuery
             ->orderByDesc('period_year')
@@ -127,25 +105,95 @@ class CompanySalaryReportController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // Ringkasan laporan gaji perusahaan
-        $summary = [
-            'total' => SalaryReport::where('company_profile_id', $profile->id)->count(),
-            'pending' => SalaryReport::where('company_profile_id', $profile->id)->where('worker_confirmation_status', SalaryReport::CONFIRM_PENDING)->count(),
-            'sesuai' => SalaryReport::where('company_profile_id', $profile->id)->where('worker_confirmation_status', SalaryReport::CONFIRM_SESUAI)->count(),
-            'tidak_sesuai' => SalaryReport::where('company_profile_id', $profile->id)->where('worker_confirmation_status', SalaryReport::CONFIRM_TIDAK_SESUAI)->count(),
-        ];
-
         return view('company.salaries.index', [
             'user' => $request->user(),
             'profile' => $profile,
-            'workers' => $workers,
+            'workers' => $this->getCompanyWorkers($profile),
             'reports' => $reports,
-            'summary' => $summary,
+            'summary' => $this->getReportSummary($profile),
             'monthNames' => SalaryReport::MONTH_NAMES,
-            'workerFilter' => $workerFilter,
-            'monthFilter' => $monthFilter,
-            'yearFilter' => $yearFilter,
+            'workerFilter' => $filters['worker'],
+            'monthFilter' => $filters['month'],
+            'yearFilter' => $filters['year'],
         ]);
+    }
+
+    // Mengambil daftar pekerja milik perusahaan.
+    private function getCompanyWorkers(
+        CompanyProfile $profile
+    ): Collection {
+        return HiredWorker::query()
+            ->where('company_profile_id', $profile->id)
+            ->with('jobseeker.user')
+            ->orderByRaw("CASE WHEN employment_status = 'aktif' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    // Memeriksa dan menormalisasi filter laporan gaji.
+    private function resolveReportFilters(Request $request): array
+    {
+        $worker = $request->query('worker_id');
+        $month = $request->query('period_month');
+        $year = $request->query('period_year');
+
+        return [
+            'worker' => is_numeric($worker) ? $worker : null,
+            'month' => $this->isValidPeriodFilter($month, 1, 12)
+                ? $month : null,
+            'year' => $this->isValidPeriodFilter($year, 2020, 2035)
+                ? $year : null,
+        ];
+    }
+
+    // Memastikan filter periode berada dalam rentang yang valid.
+    private function isValidPeriodFilter(
+        mixed $value,
+        int $minimum,
+        int $maximum
+    ): bool {
+        return is_numeric($value)
+            && (int) $value >= $minimum
+            && (int) $value <= $maximum;
+    }
+
+    // Menerapkan filter pada query riwayat laporan gaji.
+    private function applyReportFilters(
+        Builder $query,
+        array $filters
+    ): void {
+        $columns = [
+            'worker' => 'hired_worker_id',
+            'month' => 'period_month',
+            'year' => 'period_year',
+        ];
+
+        foreach ($columns as $filter => $column) {
+            if ($filters[$filter] !== null) {
+                $query->where($column, (int) $filters[$filter]);
+            }
+        }
+    }
+
+    // Menghitung ringkasan status konfirmasi laporan gaji.
+    private function getReportSummary(
+        CompanyProfile $profile
+    ): array {
+        $query = SalaryReport::query()
+            ->where('company_profile_id', $profile->id);
+
+        return [
+            'total' => (clone $query)->count(),
+            'pending' => (clone $query)
+                ->where('worker_confirmation_status', SalaryReport::CONFIRM_PENDING)
+                ->count(),
+            'sesuai' => (clone $query)
+                ->where('worker_confirmation_status', SalaryReport::CONFIRM_SESUAI)
+                ->count(),
+            'tidak_sesuai' => (clone $query)
+                ->where('worker_confirmation_status', SalaryReport::CONFIRM_TIDAK_SESUAI)
+                ->count(),
+        ];
     }
 
     /**
