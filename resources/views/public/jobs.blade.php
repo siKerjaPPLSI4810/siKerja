@@ -3,7 +3,15 @@
 @section('title', 'Cari Lowongan Kerja')
 
 @section('content')
-    <h1 class="h3 mb-4">Cari Lowongan Kerja</h1>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Cari Lowongan Kerja</h1>
+            <p class="text-muted small mb-0">Temukan peluang kerja terverifikasi dari perusahaan di seluruh Indonesia.</p>
+        </div>
+        @guest
+            <a href="{{ route('login') }}" class="btn btn-primary px-4">Login / Masuk</a>
+        @endguest
+    </div>
 
     <div class="row g-4">
         <aside class="col-lg-4 col-xl-3">
@@ -60,9 +68,10 @@
                     <div class="col-md-6">
                         <article class="card h-100">
                             <div class="card-body">
-                                <span class="badge text-bg-light">{{ $job->category }}</span>
-                                <span class="badge text-bg-light">{{ $job->job_type }}</span>
-                                <h2 class="h5 mt-2">
+                                <div class="small text-muted fw-medium">
+                                    {{ $job->category }} &middot; {{ $job->job_type }}
+                                </div>
+                                <h2 class="h5 mt-1">
                                     <a href="{{ route('jobs.show', $job) }}">{{ $job->title }}</a>
                                 </h2>
                                 <p class="text-muted mb-2">{{ $job->company->company_name }} · {{ $job->location }}</p>

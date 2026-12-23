@@ -3,6 +3,22 @@
 @section('title', 'Pendaftaran Perusahaan - SIkERJA')
 
 @section('content')
+<div class="card mb-4">
+    <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+            <h1 class="h4 mb-1">Pendaftaran Akun Perusahaan</h1>
+            <p class="text-muted mb-0">
+                Sudah memiliki akun SIkERJA? Langsung masuk melalui halaman login tunggal.
+            </p>
+        </div>
+        <div class="flex-shrink-0">
+            <a href="{{ route('login') }}" class="btn btn-primary btn-lg px-4">
+                Login / Masuk
+            </a>
+        </div>
+    </div>
+</div>
+
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card">
@@ -174,8 +190,8 @@
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center mt-3">
-                        <span class="small">Sudah punya akun? <a href="{{ route('company.login') }}">Masuk</a></span>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                        <span class="small">Sudah punya akun? <a href="{{ route('login') }}" class="fw-semibold">Login di sini</a></span>
                         <button type="submit" class="btn btn-primary">Daftar dan Verifikasi</button>
                     </div>
                 </form>
