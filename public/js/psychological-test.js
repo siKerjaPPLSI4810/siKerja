@@ -79,6 +79,7 @@
     const timer = get('time');
     const choices = get('choices');
     const options = get('options');
+    const questionNav = get('question-nav');
     const previous = get('previous');
     const next = get('next');
     const submit = get('submit');
@@ -128,6 +129,42 @@
         timer.textContent = `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
     }
 
+    function renderQuestionNav() {
+        if (!questionNav) {
+            return;
+        }
+
+        questionNav.replaceChildren();
+        questions.forEach((item, index) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            const isCurrent = index === current;
+            const isAnswered = item.selected_option !== null;
+            btn.className = isCurrent
+                ? 'btn btn-sm btn-primary'
+                : (isAnswered ? 'btn btn-sm btn-success' : 'btn btn-sm btn-outline-secondary');
+            btn.style.minWidth = '38px';
+            btn.textContent = String(index + 1);
+            btn.disabled = saving;
+            btn.setAttribute('aria-label', `Soal ${index + 1}${isAnswered ? ' (terjawab)' : ' (belum terjawab)'}`);
+            if (isCurrent) {
+                btn.setAttribute('aria-current', 'step');
+            }
+            btn.addEventListener('click', () => {
+                if (saving || index === current) {
+                    return;
+                }
+                current = index;
+                if (!blocked) {
+                    status.textContent = '';
+                }
+                renderQuestion();
+                questionText.focus();
+            });
+            questionNav.append(btn);
+        });
+    }
+
     function renderQuestion() {
         const question = questions[current];
         questionText.textContent = question.question_text;
@@ -139,19 +176,23 @@
         get('progress').value = saved;
         get('progress-text').textContent = `${saved} dari ${questions.length} jawaban tersimpan`;
 
+        renderQuestionNav();
+
         options.replaceChildren();
         for (const option of ['a', 'b', 'c', 'd']) {
+            const isSelected = question.selected_option === option;
             const row = document.createElement('div');
-            row.className = 'form-check border rounded p-3 ps-5 mb-2';
+            row.className = `form-check border rounded p-3 ps-5 mb-2${isSelected ? ' border-primary bg-primary-subtle' : ''}`;
             const input = document.createElement('input');
             input.type = 'radio';
             input.className = 'form-check-input';
             input.name = 'selected_option';
             input.id = `test-option-${option}`;
             input.value = option;
-            input.checked = question.selected_option === option;
+            input.checked = isSelected;
             const label = document.createElement('label');
             label.className = 'form-check-label d-block';
+            label.style.cursor = 'pointer';
             label.htmlFor = input.id;
             label.textContent = `${option.toUpperCase()}. ${question.options[option]}`;
             row.append(input, label);
@@ -242,8 +283,15 @@
         if (saving || blocked) {
             return;
         }
-        if (questions.some((question) => question.selected_option === null)) {
-            status.textContent = 'Lengkapi semua jawaban sebelum menyelesaikan tes.';
+        const unansweredIndex = questions.findIndex((question) => question.selected_option === null);
+        if (unansweredIndex !== -1) {
+            const unansweredNumbers = questions
+                .map((question, idx) => (question.selected_option === null ? idx + 1 : null))
+                .filter((num) => num !== null);
+            current = unansweredIndex;
+            renderQuestion();
+            status.textContent = `Lengkapi semua jawaban sebelum menyelesaikan tes. Belum terjawab: soal nomor ${unansweredNumbers.join(', ')}.`;
+            questionText.focus();
             return;
         }
         if (!window.confirm('Kumpulkan semua jawaban? Setelah dikumpulkan, jawaban tidak dapat diubah.')) {

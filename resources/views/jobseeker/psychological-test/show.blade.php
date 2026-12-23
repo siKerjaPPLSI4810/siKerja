@@ -5,16 +5,65 @@
 @section('content')
     <div class="row justify-content-center">
         <div class="col-lg-8">
-            <h1 class="h2 mb-4">Tes Psikologi</h1>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                <h1 class="h2 mb-0">Tes Psikologi</h1>
+                <a href="{{ route('jobseeker.psychological.result') }}" class="btn btn-outline-primary btn-sm">
+                    Riwayat &amp; Hasil Tes
+                </a>
+            </div>
+
+            @if (($activeAttempt ?? null) !== null)
+                <section class="alert alert-primary mb-4" aria-labelledby="active-attempt-title">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h2 class="h5 alert-heading mb-1" id="active-attempt-title">Sesi tes sedang berlangsung</h2>
+                            <p class="mb-1">{{ $activeAttempt->test_title }}</p>
+                            <div class="small">
+                                Progres tersimpan: <strong>{{ $activeAttempt->answers_count }} dari {{ $activeAttempt->questions_count }} soal</strong>
+                                &middot; Berakhir pada {{ $activeAttempt->expiresAt()->copy()->timezone('Asia/Jakarta')->format('H:i') }} WIB
+                            </div>
+                        </div>
+                        <a class="btn btn-primary"
+                           href="{{ route('jobseeker.psychological.test', ['attempt' => $activeAttempt->id]) }}">
+                            Lanjutkan Sesi Tes
+                        </a>
+                    </div>
+                </section>
+            @endif
 
             @if ($latestSubmission !== null)
                 <section class="alert alert-success mb-4" aria-labelledby="test-submission-title">
-                    <h2 class="h5 alert-heading" id="test-submission-title">Tes sudah dikumpulkan</h2>
-                    <p>{{ $latestSubmission->test_title }}</p>
-                    <a class="btn btn-outline-success"
-                       href="{{ route('jobseeker.psychological.test', ['attempt' => $latestSubmission->id]) }}">
-                        Lihat Konfirmasi Pengumpulan
-                    </a>
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div>
+                            <h2 class="h5 alert-heading mb-1" id="test-submission-title">Tes sudah dikumpulkan</h2>
+                            <p class="mb-1">{{ $latestSubmission->test_title }}</p>
+                            @if ($latestSubmission->relationLoaded('result')
+                                && $latestSubmission->result !== null
+                                && $latestSubmission->result->psychological_test_id === $latestSubmission->psychological_test_id)
+                                @php
+                                    $latestScaleMax = $latestSubmission->result->scoring_snapshot['scale_max'] ?? 100;
+                                @endphp
+                                <div class="small">
+                                    Skor terakhir: <strong>{{ $latestSubmission->result->total_score }} / {{ $latestScaleMax }}</strong>
+                                    @if ($latestSubmission->result->passed_standard === true)
+                                        &middot; <span class="fw-semibold text-success">Memenuhi Standar</span>
+                                    @elseif ($latestSubmission->result->passed_standard === false)
+                                        &middot; <span class="fw-semibold text-warning">Belum Memenuhi Standar</span>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-success btn-sm"
+                               href="{{ route('jobseeker.psychological.result') }}">
+                                Lihat Hasil &amp; Skor
+                            </a>
+                            <a class="btn btn-outline-success btn-sm"
+                               href="{{ route('jobseeker.psychological.test', ['attempt' => $latestSubmission->id]) }}">
+                                Lihat Konfirmasi Pengumpulan
+                            </a>
+                        </div>
+                    </div>
                 </section>
             @endif
 
@@ -51,13 +100,26 @@
                                     <li>Selesaikan semua soal dalam durasi yang ditetapkan.</li>
                                 </ol>
                             </div>
-                        @endif
-                        @if ((int) $test->question_count > 0)
-                            <button type="button" class="btn btn-primary mt-3" disabled
-                                    data-test-start="{{ route('jobseeker.psychological.attempts.store') }}">
-                                Mulai Tes
-                            </button>
-                            <p id="test-start-status" class="mt-2 mb-0" role="status"></p>
+
+                            @if (($configurationNotice ?? null) !== null)
+                                <div class="alert alert-warning mt-3 mb-0 small" role="status">
+                                    {{ $configurationNotice }}
+                                </div>
+                            @endif
+
+                            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                                <button type="button" class="btn btn-primary" disabled
+                                        data-test-start="{{ route('jobseeker.psychological.attempts.store') }}">
+                                    Mulai Tes
+                                </button>
+                                @if (($activeAttempt ?? null) !== null)
+                                    <a href="{{ route('jobseeker.psychological.test', ['attempt' => $activeAttempt->id]) }}"
+                                       class="btn btn-outline-primary">
+                                        Buka Sesi Aktif
+                                    </a>
+                                @endif
+                            </div>
+                            <p id="test-start-status" class="mt-2 mb-0 small text-danger" role="status"></p>
                             <noscript><p class="mt-2 mb-0">Aktifkan JavaScript untuk memulai tes.</p></noscript>
                         @endif
                     </div>
