@@ -7,6 +7,13 @@
         <a href="{{ route('government.psychological-tests.index') }}" class="btn btn-sm btn-outline-secondary">&larr; Kembali ke Daftar Paket Tes</a>
         <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('government.psychological-tests.edit', ['psychologicalTest' => $test->id]) }}" class="btn btn-sm btn-outline-primary">Ubah Konfigurasi &amp; Aturan Penilaian</a>
+            @if (! $isServedInPbi131)
+                <form method="POST" action="{{ route('government.psychological-tests.set-primary', ['psychologicalTest' => $test->id]) }}" class="d-inline">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="btn btn-sm btn-primary">Jadikan Paket Utama</button>
+                </form>
+            @endif
             <form method="POST" action="{{ route('government.psychological-tests.toggle-active', ['psychologicalTest' => $test->id]) }}" class="d-inline">
                 @csrf
                 @method('PATCH')
@@ -22,15 +29,14 @@
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
                 <div>
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="badge bg-primary-subtle text-primary">PBI 3.3.3</span>
+                    <div class="d-flex flex-wrap align-items-center gap-3 mb-2 small">
                         @if ($test->is_active)
                             <span class="badge bg-success">Aktif</span>
                         @else
                             <span class="badge bg-secondary">Nonaktif</span>
                         @endif
                         @if ($isServedInPbi131)
-                            <span class="badge bg-primary">Paket Utama PBI 1.3.1</span>
+                            <span class="fw-semibold text-primary">Paket Aktif Utama</span>
                         @endif
                         @if ($readiness['ready_for_pbi_131'])
                             <span class="badge bg-success-subtle text-success">Valid untuk Sesi Baru</span>
@@ -49,6 +55,11 @@
                     <div>Riwayat: {{ $test->attempts_count }} sesi · {{ $test->results_count }} hasil</div>
                 </div>
             </div>
+            @if (($activeCount ?? 0) > 1 && ! $isServedInPbi131 && $test->is_active && $servedPackage !== null)
+                <div class="alert alert-warning py-2 px-3 mt-3 mb-0 small">
+                    Paket ini berstatus aktif, tetapi portal pencari kerja saat ini sedang menyajikan <strong>{{ $servedPackage->title }}</strong> karena memiliki urutan lebih awal. Klik <strong>Jadikan Paket Utama</strong> agar paket ini yang tampil untuk pencari kerja.
+                </div>
+            @endif
         </div>
     </div>
 
@@ -57,7 +68,7 @@
         <div class="col-12 col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <h2 class="h6 mb-0">Validasi Kesiapan Integrasi PBI 1.3.1</h2>
+                    <h2 class="h6 mb-0">Checklist Kesiapan Paket Tes</h2>
                     <span class="badge {{ $readiness['ready_for_pbi_131'] ? 'bg-success' : 'bg-warning text-dark' }}">
                         {{ $readiness['ready_for_pbi_131'] ? 'Siap' : 'Perlu Perbaikan' }}
                     </span>
@@ -90,9 +101,38 @@
                     <h2 class="h6 mb-0">Ringkasan Aturan Penilaian &amp; Rentang Bobot per Kategori</h2>
                 </div>
                 <div class="card-body">
-                    <p class="small text-muted mb-3">
-                        Rumus versi <code>practice-min-max-v1</code> menormalisasi skor ke rentang <strong>1–100</strong> (pembulatan <em>half-up</em>) per kategori dan keseluruhan. Setiap kategori wajib memiliki <strong>skor maksimum &gt; skor minimum</strong>.
-                    </p>
+                    <form method="POST" action="{{ route('government.psychological-tests.scoring.update', ['psychologicalTest' => $test->id]) }}" class="mb-4">
+                        @csrf
+                        @method('PATCH')
+
+                        <div class="mb-2">
+                            <label for="inline-scoring-version" class="form-label">Versi Aturan Penilaian Aktif</label>
+                            <select id="inline-scoring-version" name="scoring_version" class="form-select form-select-sm @error('scoring_version') is-invalid @enderror">
+                                <option value="">-- Belum ditetapkan (tolak sesi baru) --</option>
+                                @foreach ($supportedVersions as $versionKey => $versionLabel)
+                                    <option value="{{ $versionKey }}" @selected(old('scoring_version', $test->scoring_version) === $versionKey)>{{ $versionLabel }}</option>
+                                @endforeach
+                            </select>
+                            @error('scoring_version') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+
+                        @include('government.psychological-tests.partials.scoring-config-fields', [
+                            'selectId' => 'inline-scoring-version',
+                            'panelId' => 'inline-scoring-panel',
+                            'currentVersion' => $test->scoring_version,
+                            'scoringConfig' => $scoringConfig,
+                            'calculationModes' => $calculationModes,
+                            'categories' => array_keys($readiness['category_summary']),
+                        ])
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-sm btn-primary">Simpan Aturan Penilaian</button>
+                        </div>
+                    </form>
+
+                    <hr class="my-3">
+
+                    <h3 class="h6 mb-2">Rentang Bobot Soal per Kategori</h3>
                     @if (empty($readiness['category_summary']))
                         <p class="text-muted small mb-0">Belum ada soal untuk dihitung rentang bobotnya.</p>
                     @else
@@ -239,6 +279,85 @@
                     Belum ada soal dalam paket ini. Gunakan formulir di atas untuk menambahkan soal pertama.
                 </div>
             @endforelse
+        </div>
+    </div>
+
+    {{-- Riwayat Sesi & Hasil Peserta --}}
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h2 class="h6 mb-0">Riwayat Sesi &amp; Hasil Peserta Terbaru</h2>
+            <span class="badge bg-light text-dark border">{{ $test->attempts_count }} sesi · {{ $test->results_count }} hasil</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Peserta</th>
+                        <th>Status Sesi</th>
+                        <th class="text-center">Progres Jawaban</th>
+                        <th>Waktu Mulai / Selesai</th>
+                        <th>Skor Latihan (1–100)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($recentAttempts ?? [] as $attemptRow)
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ $attemptRow->jobseekerProfile?->user?->name ?? 'Peserta #'.$attemptRow->jobseeker_profile_id }}</div>
+                                <div class="text-muted">{{ $attemptRow->jobseekerProfile?->user?->email ?? '-' }}</div>
+                            </td>
+                            <td>
+                                @if ($attemptRow->submitted_at !== null)
+                                    <span class="badge bg-success-subtle text-success">Terkumpul</span>
+                                @elseif ($attemptRow->hasExpired())
+                                    <span class="badge bg-secondary-subtle text-secondary">Kedaluwarsa</span>
+                                @else
+                                    <span class="badge bg-primary-subtle text-primary">Sedang Dikerjakan</span>
+                                @endif
+                            </td>
+                            <td class="text-center text-nowrap">
+                                {{ $attemptRow->answers_count }} / {{ $attemptRow->questions_count }} soal
+                            </td>
+                            <td class="text-nowrap">
+                                <div>Mulai: {{ $attemptRow->started_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB</div>
+                                @if ($attemptRow->submitted_at !== null)
+                                    <div class="text-muted">Selesai: {{ $attemptRow->submitted_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB</div>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($attemptRow->result !== null && $attemptRow->result->psychological_test_id === $test->id && $attemptRow->result->jobseeker_profile_id === $attemptRow->jobseeker_profile_id)
+                                    @php
+                                        $attemptScaleMax = $attemptRow->result->scoring_snapshot['scale_max'] ?? 100;
+                                    @endphp
+                                    <div class="fw-bold text-primary mb-1">
+                                        Total: {{ $attemptRow->result->total_score }} / {{ $attemptScaleMax }}
+                                        @if ($attemptRow->result->passed_standard === true)
+                                            <span class="badge bg-success ms-2">Memenuhi Standar</span>
+                                        @elseif ($attemptRow->result->passed_standard === false)
+                                            <span class="badge bg-warning ms-2">Belum Memenuhi Standar</span>
+                                        @endif
+                                    </div>
+                                    @if (is_array($attemptRow->result->category_scores) && count($attemptRow->result->category_scores) > 0)
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach ($attemptRow->result->category_scores as $cat => $score)
+                                                <span class="badge bg-light text-dark border">{{ $cat }}: {{ $score }}</span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                @else
+                                    <span class="text-muted">Belum tersedia</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                Belum ada pencari kerja yang mengikuti paket tes psikologi ini.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
 @endsection
