@@ -28,6 +28,7 @@ class PsychologicalTestController extends Controller
 
             $attempt = PsychologicalTestAttempt::whereBelongsTo($profile)->findOrFail($attemptId);
 
+            // Sesi yang belum dikirim diarahkan kembali ke halaman soal dengan cache no-store.
             if ($attempt->submitted_at === null) {
                 return response()->view('jobseeker.psychological-test.attempt', ['attempt' => $attempt])
                     ->header('Cache-Control', 'no-store');
