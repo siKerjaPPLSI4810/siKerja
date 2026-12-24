@@ -44,6 +44,7 @@ class PsychologicalTestAttemptStarter
         return $test->getConnection()->transaction(function () use ($profile, $test): PsychologicalTestAttempt {
             $test = $test->newQuery()->lockForUpdate()->findOrFail($test->getKey());
 
+            // Validasi konfigurasi paket dan buat snapshot soal agar tidak berubah saat tes.
             $questions = $test->questions()->get();
             $snapshots = $this->configuration->snapshots($test, $questions);
 
