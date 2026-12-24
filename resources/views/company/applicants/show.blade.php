@@ -293,6 +293,7 @@
                         <div class="fw-semibold">{{ $latestPsychSubmission->test_title }}</div>
                         <div class="text-muted">
                             Dikumpulkan pada {{ $latestPsychSubmission->submitted_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB
+                            &middot; Kebijakan: {{ \App\Services\PsychologicalTestPolicyService::policyLabel($latestPsychSubmission->relationLoaded('test') ? $latestPsychSubmission->test?->recognized_score_policy : null) }}
                         </div>
                         @if ($latestPsychSubmission->result->passed_standard === true)
                             <div class="fw-semibold text-success mt-1">Status: Memenuhi Standar</div>

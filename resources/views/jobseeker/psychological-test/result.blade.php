@@ -21,7 +21,19 @@
                 @foreach ($submissions as $submission)
                     <section class="card shadow-sm mb-3" aria-labelledby="result-package-{{ $submission->id }}">
                         <div class="card-body p-4">
-                            <h2 class="h4 mb-3" id="result-package-{{ $submission->id }}">{{ $submission->test_title }}</h2>
+                            @php
+                                $isRecognizedAttempt = isset($recognizedAttemptIds[$submission->psychological_test_id])
+                                    && $recognizedAttemptIds[$submission->psychological_test_id] === $submission->id;
+                                $scorePolicyLabel = \App\Services\PsychologicalTestPolicyService::policyLabel(
+                                    $submission->relationLoaded('test') ? $submission->test?->recognized_score_policy : null
+                                );
+                            @endphp
+                            <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+                                <h2 class="h4 mb-0" id="result-package-{{ $submission->id }}">{{ $submission->test_title }}</h2>
+                                @if ($isRecognizedAttempt)
+                                    <span class="small fw-semibold text-primary">Skor Diakui ({{ $scorePolicyLabel }})</span>
+                                @endif
+                            </div>
                             <dl class="mb-3">
                                 <dt class="small text-body-secondary">Waktu pengumpulan</dt>
                                 <dd class="mb-0">
