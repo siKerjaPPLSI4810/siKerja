@@ -43,6 +43,7 @@ class PsychologicalTestAssessment
                 default => throw new DomainException('Versi aturan penilaian sesi belum tersedia.'),
             };
 
+            // Simpan hasil akhir penilaian yang terikat pada profil, paket, dan sesi tes.
             return $attempt->result()->create($scores + [
                 'jobseeker_profile_id' => $attempt->jobseeker_profile_id,
                 'psychological_test_id' => $attempt->psychological_test_id,
