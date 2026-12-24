@@ -47,6 +47,7 @@ class PsychologicalTestAttemptController extends Controller
         }
         abort_if($attempt->hasExpired(), 409, 'Waktu pengerjaan tes sudah berakhir.');
 
+        // Muat daftar snapshot soal beserta opsi jawaban yang sudah dipilih peserta.
         $questions = $attempt->questions()
             ->select('id', 'question_text', 'category', 'question_order', 'options')
             ->with('answer:id,psychological_attempt_question_id,selected_option')
