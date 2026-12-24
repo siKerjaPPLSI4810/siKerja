@@ -12,6 +12,7 @@ use App\Models\PsychologicalTestAttempt;
 use App\Models\PsychologicalTestResult;
 use App\Models\User;
 use App\Services\PsychologicalTestConfigurableScoring;
+use App\Services\PsychologicalTestPolicyService;
 use App\Services\PsychologicalTestPracticeScoring;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -506,5 +507,121 @@ class GovernmentPsychologicalTestManagementTest extends TestCase
             ->assertSeeText('Skala 1000 Ketat')
             ->assertSeeText('333 / 1000')
             ->assertSeeText('Belum Memenuhi Standar');
+    }
+
+    public function test_admin_configurable_question_targets_attempt_limit_cooldown_and_recognized_score_policy(): void
+    {
+        $this->freezeSecond();
+        $admin = User::factory()->create(['role' => 'pemerintah', 'is_active' => true]);
+
+        // Admin membuat paket dengan target minimal 2 soal (min 2 per kategori), maks 2 percobaan, cooldown 7 hari, skor diakui = skor terakhir
+        $this->actingAs($admin)->post(self::BASE_URL, [
+            'title' => 'Paket Kebijakan Penuh',
+            'duration_minutes' => 25,
+            'scoring_version' => PsychologicalTestPracticeScoring::VERSION,
+            'min_questions_per_package' => 2,
+            'max_questions_per_package' => 12,
+            'min_questions_per_category' => 2,
+            'max_attempts' => 2,
+            'cooldown_days' => 7,
+            'recognized_score_policy' => PsychologicalTestPolicyService::SCORE_POLICY_LATEST,
+            'is_active' => '1',
+        ])->assertRedirect();
+
+        $test = PsychologicalTest::where('title', 'Paket Kebijakan Penuh')->firstOrFail();
+
+        // Baru 1 soal -> sesi ditolak karena belum memenuhi minimal 2 soal
+        $test->questions()->create([
+            'question_text' => 'Soal 1',
+            'category' => 'Situasi Kerja',
+            'question_order' => 1,
+            'option_a' => 'A', 'option_b' => 'B', 'option_c' => 'C', 'option_d' => 'D',
+            'score_a' => 1, 'score_b' => 2, 'score_c' => 3, 'score_d' => 4,
+        ]);
+
+        $jobseeker = User::factory()->create(['role' => 'pencari_kerja', 'is_active' => true]);
+        $profile = JobseekerProfile::factory()->create(['user_id' => $jobseeker->id]);
+
+        $this->actingAs($jobseeker)
+            ->postJson(route('jobseeker.psychological.attempts.store'))
+            ->assertConflict()
+            ->assertJsonPath('message', 'Jumlah soal pada paket (1) belum memenuhi batas minimal (2 soal).');
+
+        // Tambah soal ke-2 dalam kategori sama -> target terpenuhi
+        $test->questions()->create([
+            'question_text' => 'Soal 2',
+            'category' => 'Situasi Kerja',
+            'question_order' => 2,
+            'option_a' => 'A', 'option_b' => 'B', 'option_c' => 'C', 'option_d' => 'D',
+            'score_a' => 1, 'score_b' => 2, 'score_c' => 3, 'score_d' => 4,
+        ]);
+
+        // Percobaan 1: jawab semua D (skor 100)
+        $attempt1 = PsychologicalTestAttempt::findOrFail(
+            $this->actingAs($jobseeker)->postJson(route('jobseeker.psychological.attempts.store'))->assertCreated()->json('id')
+        );
+        foreach ($attempt1->questions as $q) {
+            $this->actingAs($jobseeker)
+                ->putJson(route('jobseeker.psychological.attempts.answers.update', [$attempt1, $q]), ['selected_option' => 'd'])
+                ->assertOk();
+        }
+        $this->actingAs($jobseeker)->postJson(route('jobseeker.psychological.attempts.submit', $attempt1))->assertOk();
+        $this->assertSame(100, $attempt1->result()->sole()->total_score);
+
+        // Langsung coba percobaan 2 -> ditolak oleh cooldown 7 hari
+        $this->actingAs($jobseeker)
+            ->postJson(route('jobseeker.psychological.attempts.store'))
+            ->assertConflict();
+
+        $this->actingAs($jobseeker)
+            ->get(route('jobseeker.psychological.test'))
+            ->assertOk()
+            ->assertSeeText('Masa tunggu antar-percobaan (7 hari) masih berlaku.');
+
+        // Lewati 7 hari -> percobaan 2 diizinkan; jawab semua A (skor 1)
+        $this->travel(7)->days();
+
+        $attempt2 = PsychologicalTestAttempt::findOrFail(
+            $this->actingAs($jobseeker)->postJson(route('jobseeker.psychological.attempts.store'))->assertCreated()->json('id')
+        );
+        foreach ($attempt2->questions as $q) {
+            $this->actingAs($jobseeker)
+                ->putJson(route('jobseeker.psychological.attempts.answers.update', [$attempt2, $q]), ['selected_option' => 'a'])
+                ->assertOk();
+        }
+        $this->actingAs($jobseeker)->postJson(route('jobseeker.psychological.attempts.submit', $attempt2))->assertOk();
+        $this->assertSame(1, $attempt2->result()->sole()->total_score);
+
+        // Lewati 7 hari lagi -> percobaan 3 ditolak karena batas maksimal 2 kali sudah tercapai
+        $this->travel(7)->days();
+        $this->actingAs($jobseeker)
+            ->postJson(route('jobseeker.psychological.attempts.store'))
+            ->assertConflict()
+            ->assertJsonPath('message', 'Anda telah mencapai batas maksimal 2 kali percobaan untuk paket tes ini.');
+
+        // Kebijakan skor = latest -> perusahaan melihat skor terakhir (1 / 100), bukan skor pertama (100 / 100)
+        $company = CompanyProfile::factory()->create();
+        $job = JobPosting::factory()->published()->for($company, 'company')->create();
+        $application = JobApplication::factory()->for($job)->for($profile, 'jobseeker')->create();
+
+        $this->actingAs($company->user)
+            ->get(route('company.applicants.show', $application->id))
+            ->assertOk()
+            ->assertSeeText('Skor: 1 / 100')
+            ->assertSeeText('Skor Terakhir');
+
+        // Admin mengubah kebijakan skor secara inline menjadi highest -> perusahaan kini melihat skor tertinggi (100 / 100)
+        $this->actingAs($admin)
+            ->patch(self::BASE_URL.'/'.$test->id.'/aturan-penilaian', [
+                'scoring_version' => PsychologicalTestPracticeScoring::VERSION,
+                'recognized_score_policy' => PsychologicalTestPolicyService::SCORE_POLICY_HIGHEST,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($company->user)
+            ->get(route('company.applicants.show', $application->id))
+            ->assertOk()
+            ->assertSeeText('Skor: 100 / 100')
+            ->assertSeeText('Skor Tertinggi');
     }
 }
