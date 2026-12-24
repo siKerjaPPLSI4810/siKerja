@@ -19,3 +19,8 @@ Berdasarkan Product Backlog resmi Kelompok C SI4810:
 1. Soal tampil sesuai konfigurasi paket tes.
 2. Jawaban peserta tersimpan selama proses pengerjaan.
 3. Tes dapat diselesaikan dan dikirim oleh pencari kerja.
+
+## 3. Aktor dan Batas Peran
+
+- **Pencari Kerja (`pencari_kerja`):** Hanya dapat melihat dan mengerjakan paket tes psikologi yang berstatus aktif.
+- **Admin Pemerintah (`pemerintah`):** Mengelola paket, soal, status aktif, dan aturan penilaian melalui PBI 3.3.3 (penanggung jawab: Bagaskoro Novian Widayanto). Paket soal tidak di-hardcode pada fitur pencari kerja.
