@@ -22,12 +22,14 @@ class PsychologicalTestController extends Controller
     {
         $profile = $request->user()->jobseekerProfile;
 
+        // Jika ada parameter attempt, tampilkan halaman pengerjaan atau ringkasan selesai.
         if ($request->has('attempt')) {
             $attemptId = $request->query('attempt');
             abort_unless(is_string($attemptId) && ctype_digit($attemptId) && $profile !== null, 404);
 
             $attempt = PsychologicalTestAttempt::whereBelongsTo($profile)->findOrFail($attemptId);
 
+            // Sesi yang belum dikirim diarahkan kembali ke halaman soal dengan cache no-store.
             if ($attempt->submitted_at === null) {
                 return response()->view('jobseeker.psychological-test.attempt', ['attempt' => $attempt])
                     ->header('Cache-Control', 'no-store');
@@ -69,6 +71,7 @@ class PsychologicalTestController extends Controller
             ])->header('Cache-Control', 'no-store');
         }
 
+        // Ambil satu paket tes aktif beserta jumlah soalnya untuk halaman instruksi.
         $test = DB::table('psychological_tests')
             ->select('title', 'description', 'duration_minutes')
             ->selectSub(
@@ -87,6 +90,7 @@ class PsychologicalTestController extends Controller
         $attemptPolicy = null;
 
         if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
+            // Cari sesi aktif milik profil yang belum dikirim dan belum melewati batas waktu.
             $activeAttempt = PsychologicalTestAttempt::whereBelongsTo($profile)
                 ->whereNull('submitted_at')
                 ->withCount(['questions', 'answers'])
@@ -123,19 +127,9 @@ class PsychologicalTestController extends Controller
                 ->first();
         }
 
-        if ($test !== null && Schema::hasColumn('psychological_tests', 'scoring_version')) {
-            $activeColumns = ['id', 'scoring_version'];
-            if (Schema::hasColumn('psychological_tests', 'max_attempts')) {
-                $activeColumns = array_merge($activeColumns, [
-                    'max_attempts',
-                    'cooldown_days',
-                    'recognized_score_policy',
-                    'min_questions_per_package',
-                    'max_questions_per_package',
-                    'min_questions_per_category',
-                ]);
-            }
-
+        // Tampilkan pemberitahuan jika versi penilaian paket aktif belum didukung sistem.
+        if ($test !== null && (int) $test->question_count > 0 && $activeAttempt === null
+            && Schema::hasColumn('psychological_tests', 'scoring_version')) {
             $activeModel = PsychologicalTest::query()
                 ->where('is_active', true)
                 ->orderBy('id')
