@@ -56,6 +56,7 @@ class PsychologicalTestAttemptStarter
             ]);
 
             $attempt->scoring_version = $test->scoring_version;
+            // Simpan salinan konfigurasi penilaian yang dinormalisasi untuk paket kustom.
             if ($test->scoring_version === PsychologicalTestConfigurableScoring::VERSION
                 && $test->getConnection()->getSchemaBuilder()->hasColumn('psychological_test_attempts', 'scoring_config')) {
                 $attempt->scoring_config = PsychologicalTestConfigurableScoring::normalizeConfig($test->scoring_config);
