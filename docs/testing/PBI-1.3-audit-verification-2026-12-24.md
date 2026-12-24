@@ -29,3 +29,8 @@ File lokal `tests/Browser/Pbi132PsychologicalTestResultTest.php` (belum di-merge
 
 1. `test_jobseeker_can_view_own_psychological_test_score_result`
 2. `test_other_jobseeker_cannot_view_another_users_psychological_test_result`
+
+## 5. Isolasi Database dan Hasil Dusk
+
+- Pengujian Dusk dijalankan pada server lokal sementara `127.0.0.1:8001` dengan file SQLite terisolasi (`database/dusk.sqlite`) dan validasi guard pada `setUp()` agar tidak menyentuh database MySQL.
+- **Status:** `PASS` — 4 tests, 19 assertions (terverifikasi pada mode *headless* dan visual Chrome di branch lokal `Lan/fix-code-smell`).
