@@ -22,6 +22,7 @@ class PsychologicalTestAssessment
                 throw new DomainException('Tes belum dikumpulkan.');
             }
 
+            // Kembalikan hasil tersimpan jika cocok dengan sesi untuk mencegah duplikasi.
             $existing = $attempt->result()->first();
             if ($existing !== null) {
                 if ($existing->jobseeker_profile_id !== $attempt->jobseeker_profile_id
