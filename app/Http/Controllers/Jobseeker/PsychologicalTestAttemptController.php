@@ -20,6 +20,7 @@ class PsychologicalTestAttemptController extends Controller
     public function store(Request $request, PsychologicalTestAttemptStarter $starter): JsonResponse
     {
         $profile = $request->user()->jobseekerProfile;
+        // Pastikan pengguna sudah memiliki profil pencari kerja sebelum memulai sesi tes.
         abort_if($profile === null, 409, 'Profil pencari kerja belum tersedia.');
 
         $this->ensureSubmissionColumnIsAvailable();
