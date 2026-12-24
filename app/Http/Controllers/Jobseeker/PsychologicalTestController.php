@@ -21,6 +21,7 @@ class PsychologicalTestController extends Controller
     {
         $profile = $request->user()->jobseekerProfile;
 
+        // Jika ada parameter attempt, tampilkan halaman pengerjaan atau ringkasan selesai.
         if ($request->has('attempt')) {
             $attemptId = $request->query('attempt');
             abort_unless(is_string($attemptId) && ctype_digit($attemptId) && $profile !== null, 404);
