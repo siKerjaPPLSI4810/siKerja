@@ -10,6 +10,7 @@ use App\Models\PsychologicalQuestion;
 use App\Models\PsychologicalTest;
 use App\Services\PsychologicalTestConfigurableScoring;
 use App\Services\PsychologicalTestManagementService;
+use App\Services\PsychologicalTestPolicyService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -50,6 +51,7 @@ class PsychologicalTestManagementController extends Controller
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
                 'calculationModes' => PsychologicalTestConfigurableScoring::CALCULATION_MODES,
                 'scoringConfig' => PsychologicalTestConfigurableScoring::defaults(),
+                'scorePolicies' => PsychologicalTestPolicyService::SCORE_POLICIES,
             ])
             ->header('Cache-Control', 'no-store, private');
     }
@@ -103,6 +105,7 @@ class PsychologicalTestManagementController extends Controller
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
                 'calculationModes' => PsychologicalTestConfigurableScoring::CALCULATION_MODES,
                 'scoringConfig' => PsychologicalTestConfigurableScoring::normalizeConfig($psychologicalTest->scoring_config),
+                'scorePolicies' => PsychologicalTestPolicyService::SCORE_POLICIES,
                 'categorySuggestions' => $existingCategories,
                 'nextOrder' => $nextOrder,
             ])
@@ -117,6 +120,7 @@ class PsychologicalTestManagementController extends Controller
                 'supportedVersions' => SavePsychologicalTestRequest::SUPPORTED_SCORING_VERSIONS,
                 'calculationModes' => PsychologicalTestConfigurableScoring::CALCULATION_MODES,
                 'scoringConfig' => PsychologicalTestConfigurableScoring::normalizeConfig($psychologicalTest->scoring_config),
+                'scorePolicies' => PsychologicalTestPolicyService::SCORE_POLICIES,
             ])
             ->header('Cache-Control', 'no-store, private');
     }
