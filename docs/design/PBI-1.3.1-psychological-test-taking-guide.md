@@ -31,3 +31,10 @@ Berdasarkan Product Backlog resmi Kelompok C SI4810:
 - `app/Http/Controllers/Jobseeker/PsychologicalTestAttemptController.php`
 - `app/Services/PsychologicalTestAttemptStarter.php`
 - `app/Services/PsychologicalTestConfigurationValidator.php`
+
+## 5. Komponen Tampilan dan Frontend
+
+- `resources/views/jobseeker/psychological-test/show.blade.php`
+- `resources/views/jobseeker/psychological-test/attempt.blade.php`
+- `resources/views/jobseeker/psychological-test/submitted.blade.php`
+- `public/js/psychological-test.js`
