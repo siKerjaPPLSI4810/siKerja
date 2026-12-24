@@ -17,6 +17,7 @@ class PsychologicalTestAttemptStarter
             // Serialize start requests for the same profile, even if the active package changes.
             $profile->newQuery()->lockForUpdate()->findOrFail($profile->getKey());
 
+            // Periksa sesi belum terkumpul terbaru yang masih dalam rentang waktu pengerjaan.
             $attempt = PsychologicalTestAttempt::whereBelongsTo($profile)
                 ->whereNull('submitted_at')
                 ->orderByDesc('id')
