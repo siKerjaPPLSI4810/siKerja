@@ -57,6 +57,13 @@
                             'calculationModes' => $calculationModes,
                         ])
 
+                        @include('government.psychological-tests.partials.attempt-policy-fields', [
+                            'policyPrefix' => 'create-policy',
+                            'durationInputId' => 'test-duration',
+                            'package' => null,
+                            'scorePolicies' => $scorePolicies,
+                        ])
+
                         <div class="form-check form-switch mt-4 mb-4">
                             <input id="test-is-active" type="checkbox" name="is_active" value="1" class="form-check-input" @checked(old('is_active', false))>
                             <label for="test-is-active" class="form-check-label">Aktifkan paket tes ini</label>

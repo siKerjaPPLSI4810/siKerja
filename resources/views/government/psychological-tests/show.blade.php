@@ -52,7 +52,17 @@
                 <div class="text-md-end small text-muted">
                     <div>Durasi: <strong class="text-dark">{{ $test->duration_minutes }} menit</strong></div>
                     <div>Aturan Penilaian: <code>{{ $test->scoring_version ?? 'Belum ditetapkan' }}</code></div>
-                    <div>Riwayat: {{ $test->attempts_count }} sesi · {{ $test->results_count }} hasil</div>
+                    <div>
+                        Batas Percobaan:
+                        <strong class="text-dark">{{ $test->max_attempts ? $test->max_attempts.'x' : 'Tanpa batas' }}</strong>
+                        &middot; Cooldown:
+                        <strong class="text-dark">{{ $test->cooldown_days ? $test->cooldown_days.' hari' : 'Tidak ada' }}</strong>
+                    </div>
+                    <div>
+                        Skor Diakui:
+                        <strong class="text-dark">{{ \App\Services\PsychologicalTestPolicyService::policyLabel($test->recognized_score_policy) }}</strong>
+                        &middot; Riwayat: {{ $test->attempts_count }} sesi · {{ $test->results_count }} hasil
+                    </div>
                 </div>
             </div>
             @if (($activeCount ?? 0) > 1 && ! $isServedInPbi131 && $test->is_active && $servedPackage !== null)
@@ -125,8 +135,14 @@
                             'categories' => array_keys($readiness['category_summary']),
                         ])
 
+                        @include('government.psychological-tests.partials.attempt-policy-fields', [
+                            'policyPrefix' => 'inline-policy',
+                            'package' => $test,
+                            'scorePolicies' => $scorePolicies,
+                        ])
+
                         <div class="mt-3">
-                            <button type="submit" class="btn btn-sm btn-primary">Simpan Aturan Penilaian</button>
+                            <button type="submit" class="btn btn-sm btn-primary">Simpan Aturan &amp; Kebijakan Paket</button>
                         </div>
                     </form>
 
