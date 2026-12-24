@@ -20,6 +20,7 @@ class PsychologicalTestResultController extends Controller
         $submissions = null;
 
         if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
+            // Ambil riwayat sesi tes milik akun ini yang sudah resmi dikumpulkan.
             $history = PsychologicalTestAttempt::whereBelongsTo($profile)
                 ->whereNotNull('submitted_at')
                 ->select('id', 'test_title', 'submitted_at');
