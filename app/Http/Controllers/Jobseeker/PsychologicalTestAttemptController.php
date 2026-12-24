@@ -26,6 +26,7 @@ class PsychologicalTestAttemptController extends Controller
         $this->ensureSubmissionColumnIsAvailable();
 
         try {
+            // Lanjutkan sesi aktif yang ada atau buat sesi baru beserta snapshot soal.
             $attempt = $starter->resumeOrStart($profile);
         } catch (DomainException $exception) {
             abort(409, $exception->getMessage());
