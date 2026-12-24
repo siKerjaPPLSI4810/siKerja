@@ -11,7 +11,6 @@
         <div class="col-12 col-lg-8">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white">
-                    <span class="badge bg-primary-subtle text-primary mb-1">PBI 3.3.3</span>
                     <h1 class="h5 mb-0">Buat Paket Tes Psikologi Standar Pemerintah</h1>
                 </div>
                 <div class="card-body">
@@ -38,19 +37,27 @@
                             </div>
 
                             <div class="col-12 col-md-8">
-                                <label for="test-scoring-version" class="form-label fw-semibold">Versi Aturan Penilaian (Kontrak PBI 1.3.1)</label>
+                                <label for="test-scoring-version" class="form-label fw-semibold">Versi Aturan Penilaian</label>
                                 <select id="test-scoring-version" name="scoring_version" class="form-select @error('scoring_version') is-invalid @enderror">
                                     <option value="">-- Belum ditetapkan (paket belum dapat memulai sesi baru) --</option>
                                     @foreach ($supportedVersions as $versionKey => $versionLabel)
                                         <option value="{{ $versionKey }}" @selected(old('scoring_version') === $versionKey)>{{ $versionLabel }}</option>
                                     @endforeach
                                 </select>
-                                <div class="form-text">Pilih versi secara eksplisit agar kalkulator penilaian PBI 1.3.1/1.3.2 dapat menilai sesi peserta.</div>
+                                <div class="form-text">Pilih aturan tetap atau pilih <code>admin-configurable-v1</code> untuk mengatur metode hitung, skala skor, dan ambang standar sendiri.</div>
                                 @error('scoring_version') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                         </div>
 
-                        <div class="form-check form-switch mb-4">
+                        @include('government.psychological-tests.partials.scoring-config-fields', [
+                            'selectId' => 'test-scoring-version',
+                            'panelId' => 'create-scoring-panel',
+                            'currentVersion' => '',
+                            'scoringConfig' => $scoringConfig,
+                            'calculationModes' => $calculationModes,
+                        ])
+
+                        <div class="form-check form-switch mt-4 mb-4">
                             <input id="test-is-active" type="checkbox" name="is_active" value="1" class="form-check-input" @checked(old('is_active', false))>
                             <label for="test-is-active" class="form-check-label">Aktifkan paket tes ini</label>
                             <div class="form-text">Mengaktifkan paket tidak otomatis mengisi versi penilaian. Pastikan soal dan versi penilaian lengkap sebelum dipakai peserta.</div>

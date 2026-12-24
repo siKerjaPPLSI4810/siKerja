@@ -65,6 +65,61 @@
     </div>
 </div>
 
+<!-- Ringkasan Integrasi Tes Psikologi (PBI 1.3.1 & 1.3.2) -->
+@can('access-psychological-test')
+<div class="card mb-4">
+    <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+            <div class="fw-semibold mb-1">Status Tes Psikologi Standar</div>
+            @if (($activePsychAttempt ?? null) !== null)
+                <div class="small text-primary">
+                    Sesi sedang berlangsung: <strong>{{ $activePsychAttempt->test_title }}</strong>
+                    ({{ $activePsychAttempt->answers_count }}/{{ $activePsychAttempt->questions_count }} soal terjawab).
+                </div>
+            @elseif (($latestPsychSubmission ?? null) !== null)
+                <div class="small text-muted">
+                    Terakhir dikumpulkan: <strong>{{ $latestPsychSubmission->test_title }}</strong>
+                    pada {{ $latestPsychSubmission->submitted_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB.
+                    @if ($latestPsychSubmission->relationLoaded('result')
+                        && $latestPsychSubmission->result !== null
+                        && $latestPsychSubmission->result->psychological_test_id === $latestPsychSubmission->psychological_test_id)
+                        @php
+                            $profileScaleMax = $latestPsychSubmission->result->scoring_snapshot['scale_max'] ?? 100;
+                        @endphp
+                        <span class="badge bg-success ms-1">Skor Latihan: {{ $latestPsychSubmission->result->total_score }} / {{ $profileScaleMax }}</span>
+                        @if ($latestPsychSubmission->result->passed_standard === true)
+                            <span class="badge bg-success ms-1">Memenuhi Standar</span>
+                        @elseif ($latestPsychSubmission->result->passed_standard === false)
+                            <span class="badge bg-warning ms-1">Belum Memenuhi Standar</span>
+                        @endif
+                    @endif
+                </div>
+            @else
+                <div class="small text-muted">
+                    {{ ($hasActivePsychPackage ?? false) ? 'Anda belum mengikuti tes psikologi standar. Ikuti tes untuk melengkapi kesiapan melamar.' : 'Belum ada paket tes psikologi yang aktif saat ini.' }}
+                </div>
+            @endif
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (($activePsychAttempt ?? null) !== null)
+                <a href="{{ route('jobseeker.psychological.test', ['attempt' => $activePsychAttempt->id]) }}" class="btn btn-primary btn-sm">
+                    Lanjutkan Tes Psikologi
+                </a>
+            @else
+                <a href="{{ route('jobseeker.psychological.test') }}" class="btn btn-outline-primary btn-sm">
+                    {{ ($latestPsychSubmission ?? null) !== null ? 'Buka Tes Psikologi' : 'Ikuti Tes Psikologi' }}
+                </a>
+            @endif
+            @if (($latestPsychSubmission ?? null) !== null)
+                <a href="{{ route('jobseeker.psychological.result') }}" class="btn btn-outline-secondary btn-sm">
+                    Lihat Hasil Tes
+                </a>
+            @endif
+        </div>
+    </div>
+</div>
+@endcan
+
 <!-- Navigasi Tab Bagian Profil -->
 @php
     $tabs = [

@@ -45,7 +45,7 @@
             <p class="mb-0">Batas waktu pendaftaran lowongan ini sudah berakhir.</p>
         @else
             @guest
-                <p class="mb-0"><a href="{{ route('jobseeker.login') }}">Masuk sebagai pencari kerja</a> untuk mengirim lamaran.</p>
+                <p class="mb-0"><a href="{{ route('login') }}">Masuk sebagai pencari kerja</a> untuk mengirim lamaran.</p>
             @endguest
             @can('access-job-applications')
                 <form method="POST" action="{{ route('jobseeker.apply', $job) }}">

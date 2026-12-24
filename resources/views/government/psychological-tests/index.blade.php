@@ -6,9 +6,8 @@
     <div class="card mb-4 border-0 shadow-sm">
         <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <span class="badge bg-primary-subtle text-primary mb-2">Feature 3.3 · PBI 3.3.3</span>
                 <h1 class="h4 mb-1">Pengelolaan Tes Psikologi Standar Pemerintah</h1>
-                <p class="text-muted mb-0">Kelola paket tes, butir soal, bobot pilihan, dan versi aturan penilaian yang terhubung langsung ke sesi tes pencari kerja (PBI 1.3.1).</p>
+                <p class="text-muted mb-0">Kelola paket tes, butir soal, bobot pilihan, dan versi aturan penilaian yang terhubung langsung ke sesi tes pencari kerja.</p>
             </div>
             <div>
                 <a href="{{ route('government.psychological-tests.create') }}" class="btn btn-primary">+ Buat Paket Tes Baru</a>
@@ -21,9 +20,11 @@
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
-                    <h2 class="h6 mb-1">Status Konfigurasi Aktif di Portal Pencari Kerja (PBI 1.3.1)</h2>
+                    <h2 class="h6 mb-1">Paket Tes Aktif di Portal Pencari Kerja</h2>
                     @if ($servedPackage !== null)
-                        @php($servedReadiness = $readinessMap[$servedPackage->id] ?? null)
+                        @php
+                            $servedReadiness = $readinessMap[$servedPackage->id] ?? null;
+                        @endphp
                         <p class="mb-0 small">
                             Paket aktif yang disajikan: <strong>{{ $servedPackage->title }}</strong>
                             (Durasi: {{ $servedPackage->duration_minutes }} menit · Versi Penilaian:
@@ -31,18 +32,25 @@
                         </p>
                         @if ($servedReadiness && ! $servedReadiness['ready_for_pbi_131'])
                             <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small">
-                                <strong>Perhatian:</strong> {{ $servedReadiness['status_message'] }} Sesi baru pencari kerja akan ditolak (HTTP 409) sampai konfigurasi lengkap.
+                                <strong>Perhatian:</strong> {{ $servedReadiness['status_message'] }} Peserta belum dapat memulai tes sampai konfigurasi paket dilengkapi.
+                            </div>
+                        @endif
+                        @if (($activeCount ?? 0) > 1)
+                            <div class="alert alert-info py-2 px-3 mt-2 mb-0 small">
+                                Terdapat <strong>{{ $activeCount }} paket aktif</strong> sekaligus. Portal pencari kerja hanya menyajikan satu paket aktif utama (ID terkecil: <strong>{{ $servedPackage->title }}</strong>). Gunakan tombol <strong>Jadikan Utama</strong> pada paket lain jika ingin mengganti paket yang disajikan.
                             </div>
                         @endif
                     @else
-                        <p class="text-muted mb-0 small">Belum ada paket tes psikologi yang aktif. Aktifkan satu paket yang memiliki soal dan versi penilaian <code>practice-min-max-v1</code> agar pencari kerja dapat mengikuti tes di PBI 1.3.1.</p>
+                        <p class="text-muted mb-0 small">Belum ada paket tes psikologi yang aktif. Aktifkan satu paket yang sudah memiliki soal dan aturan penilaian agar pencari kerja dapat mulai mengikuti tes.</p>
                     @endif
                 </div>
                 @if ($servedPackage !== null)
-                    @php($servedReadiness = $readinessMap[$servedPackage->id] ?? null)
+                    @php
+                            $servedReadiness = $readinessMap[$servedPackage->id] ?? null;
+                        @endphp
                     <div class="d-flex align-items-center gap-2">
                         @if ($servedReadiness && $servedReadiness['ready_for_pbi_131'])
-                            <span class="badge bg-success px-3 py-2">Siap Digunakan (PBI 1.3.1)</span>
+                            <span class="badge bg-success px-3 py-2">Siap Digunakan</span>
                         @else
                             <span class="badge bg-warning text-dark px-3 py-2">Perlu Dilengkapi</span>
                         @endif
@@ -68,14 +76,16 @@
                         <th>Aturan Penilaian</th>
                         <th class="text-center">Jumlah Soal</th>
                         <th class="text-center">Sesi / Hasil</th>
-                        <th>Status &amp; Kesiapan PBI 1.3.1</th>
+                        <th>Status &amp; Kesiapan</th>
                         <th class="text-end">Tindakan</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($tests as $test)
-                        @php($readiness = $readinessMap[$test->id])
-                        @php($isPrimary = $servedPackage !== null && $servedPackage->id === $test->id)
+                        @php
+                            $readiness = $readinessMap[$test->id];
+                            $isPrimary = $servedPackage !== null && $servedPackage->id === $test->id;
+                        @endphp
                         <tr>
                             <td>
                                 <div class="fw-semibold">
@@ -87,12 +97,23 @@
                                     <div class="text-muted">{{ \Illuminate\Support\Str::limit($test->description, 90) }}</div>
                                 @endif
                                 @if ($isPrimary)
-                                    <span class="badge bg-primary mt-1">Disajikan di PBI 1.3.1</span>
+                                    <span class="badge bg-primary mt-1">Paket Aktif Utama</span>
                                 @endif
                             </td>
                             <td class="text-nowrap">{{ $test->duration_minutes }} menit</td>
                             <td>
-                                @if ($test->scoring_version)
+                                @if ($test->scoring_version === \App\Services\PsychologicalTestConfigurableScoring::VERSION)
+                                    @php
+                                        $cfg = \App\Services\PsychologicalTestConfigurableScoring::normalizeConfig($test->scoring_config);
+                                    @endphp
+                                    <div class="fw-semibold">{{ $cfg['rule_label'] }}</div>
+                                    <div class="text-muted">
+                                        <code>{{ $test->scoring_version }}</code> &middot; skala {{ $cfg['scale_min'] }}–{{ $cfg['scale_max'] }}
+                                        @if ($cfg['passing_score'] !== null)
+                                            &middot; ambang {{ $cfg['passing_score'] }}
+                                        @endif
+                                    </div>
+                                @elseif ($test->scoring_version)
                                     <code>{{ $test->scoring_version }}</code>
                                 @else
                                     <span class="badge bg-secondary-subtle text-secondary">Belum ditetapkan</span>
@@ -109,7 +130,7 @@
                                             <span class="badge bg-secondary-subtle text-secondary">Nonaktif</span>
                                         @endif
                                         @if ($readiness['ready_for_pbi_131'])
-                                            <span class="badge bg-success">Siap PBI 1.3.1</span>
+                                            <span class="badge bg-success">Siap Digunakan</span>
                                         @else
                                             <span class="badge bg-warning text-dark">Belum Siap</span>
                                         @endif
@@ -123,6 +144,13 @@
                                 <div class="d-inline-flex flex-wrap justify-content-end gap-1">
                                     <a href="{{ route('government.psychological-tests.show', ['psychologicalTest' => $test->id]) }}" class="btn btn-sm btn-primary">Kelola Soal</a>
                                     <a href="{{ route('government.psychological-tests.edit', ['psychologicalTest' => $test->id]) }}" class="btn btn-sm btn-outline-secondary">Ubah</a>
+                                    @if (! $isPrimary)
+                                        <form method="POST" action="{{ route('government.psychological-tests.set-primary', ['psychologicalTest' => $test->id]) }}" class="d-inline">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Jadikan Utama</button>
+                                        </form>
+                                    @endif
                                     <form method="POST" action="{{ route('government.psychological-tests.toggle-active', ['psychologicalTest' => $test->id]) }}" class="d-inline">
                                         @csrf
                                         @method('PATCH')

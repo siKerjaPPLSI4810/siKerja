@@ -20,12 +20,11 @@
     <div class="card mb-4 border-0 shadow-sm">
         <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <span class="badge bg-primary-subtle text-primary mb-2">Feature 3.3 · PBI 3.3.1</span>
                 <h1 class="h4 mb-1">Statistik dan Pemantauan Data Pencari Kerja</h1>
                 <p class="text-muted mb-0">Pantau sebaran tenaga kerja menurut lokasi, pendidikan, dan kompetensi berdasarkan periode dan kategori.</p>
             </div>
-            <div class="text-md-end">
-                <span class="badge bg-light text-dark border px-3 py-2">Periode: {{ $periodLabel }}</span>
+            <div class="text-md-end small text-muted fw-medium">
+                Periode: <strong class="text-dark">{{ $periodLabel }}</strong>
             </div>
         </div>
     </div>

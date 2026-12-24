@@ -155,10 +155,10 @@ class CompanyApplicantSelectionTest extends TestCase
         $job = JobPosting::factory()->published()->for($ownerCompany, 'company')->create();
         $application = JobApplication::factory()->for($job)->create();
 
-        // Tamu dialihkan ke login perusahaan
-        $this->get(route('company.applicants.index'))->assertRedirect(route('company.login'));
-        $this->get(route('company.jobs.applicants.index', $job->id))->assertRedirect(route('company.login'));
-        $this->get(route('company.applicants.show', $application->id))->assertRedirect(route('company.login'));
+        // Tamu dialihkan ke halaman login tunggal
+        $this->get(route('company.applicants.index'))->assertRedirect(route('login'));
+        $this->get(route('company.jobs.applicants.index', $job->id))->assertRedirect(route('login'));
+        $this->get(route('company.applicants.show', $application->id))->assertRedirect(route('login'));
 
         // Pencari kerja & pemerintah mendapatkan 403
         foreach ([$jobseekerUser, $govUser] as $unauthorizedUser) {

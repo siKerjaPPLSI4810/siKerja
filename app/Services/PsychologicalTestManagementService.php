@@ -34,11 +34,14 @@ class PsychologicalTestManagementService
     public function createTest(array $data, User $actor): PsychologicalTest
     {
         return DB::transaction(function () use ($data, $actor): PsychologicalTest {
+            $scoringVersion = filled($data['scoring_version'] ?? null) ? trim((string) $data['scoring_version']) : null;
+
             return PsychologicalTest::create([
                 'title' => trim((string) $data['title']),
                 'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
                 'duration_minutes' => (int) $data['duration_minutes'],
-                'scoring_version' => filled($data['scoring_version'] ?? null) ? trim((string) $data['scoring_version']) : null,
+                'scoring_version' => $scoringVersion,
+                'scoring_config' => $this->extractScoringConfig($scoringVersion, $data),
                 'is_active' => (bool) ($data['is_active'] ?? false),
                 'created_by' => $actor->id,
             ]);
@@ -54,13 +57,35 @@ class PsychologicalTestManagementService
     {
         return DB::transaction(function () use ($test, $data): PsychologicalTest {
             $locked = PsychologicalTest::query()->lockForUpdate()->findOrFail($test->getKey());
+            $scoringVersion = filled($data['scoring_version'] ?? null) ? trim((string) $data['scoring_version']) : null;
 
             $locked->update([
                 'title' => trim((string) $data['title']),
                 'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
                 'duration_minutes' => (int) $data['duration_minutes'],
-                'scoring_version' => filled($data['scoring_version'] ?? null) ? trim((string) $data['scoring_version']) : null,
+                'scoring_version' => $scoringVersion,
+                'scoring_config' => $this->extractScoringConfig($scoringVersion, $data, $locked->scoring_config),
                 'is_active' => (bool) ($data['is_active'] ?? false),
+            ]);
+
+            return $locked->refresh();
+        }, 3);
+    }
+
+    /**
+     * Memperbarui aturan penilaian paket secara langsung (inline) dalam transaction dengan row lock pada paket.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateScoringRule(PsychologicalTest $test, array $data): PsychologicalTest
+    {
+        return DB::transaction(function () use ($test, $data): PsychologicalTest {
+            $locked = PsychologicalTest::query()->lockForUpdate()->findOrFail($test->getKey());
+            $scoringVersion = filled($data['scoring_version'] ?? null) ? trim((string) $data['scoring_version']) : null;
+
+            $locked->update([
+                'scoring_version' => $scoringVersion,
+                'scoring_config' => $this->extractScoringConfig($scoringVersion, $data, $locked->scoring_config),
             ]);
 
             return $locked->refresh();
@@ -78,6 +103,43 @@ class PsychologicalTestManagementService
             $locked->save();
 
             return $locked->refresh();
+        }, 3);
+    }
+
+    /**
+     * Menjadikan paket terpilih sebagai satu-satunya paket aktif utama untuk PBI 1.3.1
+     * tanpa secara diam-diam menetapkan scoring_version (kontrak PBI 3.3.3).
+     */
+    public function setPrimaryActive(PsychologicalTest $test): PsychologicalTest
+    {
+        return DB::transaction(function () use ($test): PsychologicalTest {
+            $lockedPackages = PsychologicalTest::query()
+                ->where(function ($query) use ($test): void {
+                    $query->where('is_active', true)
+                        ->orWhereKey($test->getKey());
+                })
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $target = $lockedPackages->firstWhere('id', $test->getKey());
+            if ($target === null) {
+                $target = PsychologicalTest::query()->lockForUpdate()->findOrFail($test->getKey());
+            }
+
+            foreach ($lockedPackages as $package) {
+                if ($package->id !== $target->id && $package->is_active) {
+                    $package->is_active = false;
+                    $package->save();
+                }
+            }
+
+            if (! $target->is_active) {
+                $target->is_active = true;
+                $target->save();
+            }
+
+            return $target->refresh();
         }, 3);
     }
 
@@ -185,6 +247,20 @@ class PsychologicalTestManagementService
         $totalMax = array_sum(array_column($categorySummary, 'max_score'));
         $totalRangeValid = $questions->isNotEmpty() && $totalMax > $totalMin && $invalidCategories === [];
 
+        $supportedVersions = [
+            PsychologicalTestPracticeScoring::VERSION,
+            PsychologicalTestConfigurableScoring::VERSION,
+        ];
+        $versionSupported = in_array($test->scoring_version, $supportedVersions, true);
+        $versionDetail = 'Belum ditetapkan secara eksplisit.';
+        if ($test->scoring_version === PsychologicalTestPracticeScoring::VERSION) {
+            $versionDetail = 'Terpasang: '.$test->scoring_version.' (Min-Max 1–100)';
+        } elseif ($test->scoring_version === PsychologicalTestConfigurableScoring::VERSION) {
+            $cfg = PsychologicalTestConfigurableScoring::normalizeConfig($test->scoring_config);
+            $versionDetail = $cfg['rule_label'].' ('.$cfg['calculation_mode'].', skala '.$cfg['scale_min'].'–'.$cfg['scale_max']
+                .($cfg['passing_score'] !== null ? ', ambang '.$cfg['passing_score'] : '').')';
+        }
+
         $checks = [
             [
                 'label' => 'Status Paket Aktif',
@@ -193,10 +269,8 @@ class PsychologicalTestManagementService
             ],
             [
                 'label' => 'Versi Aturan Penilaian',
-                'passed' => $test->scoring_version === PsychologicalTestPracticeScoring::VERSION,
-                'detail' => $test->scoring_version === PsychologicalTestPracticeScoring::VERSION
-                    ? 'Terpasang: '.$test->scoring_version
-                    : 'Belum ditetapkan secara eksplisit (wajib pilih '.PsychologicalTestPracticeScoring::VERSION.').',
+                'passed' => $versionSupported,
+                'detail' => $versionDetail,
             ],
             [
                 'label' => 'Durasi & Judul Paket',
@@ -220,7 +294,7 @@ class PsychologicalTestManagementService
         ];
 
         $ready = true;
-        $statusMessage = 'Paket valid dan siap digunakan oleh pencari kerja pada PBI 1.3.1.';
+        $statusMessage = 'Paket valid dan siap dikerjakan oleh pencari kerja.';
 
         try {
             $this->validator->snapshots($test, $questions);
@@ -238,6 +312,34 @@ class PsychologicalTestManagementService
             'total_max_score' => $totalMax,
             'total_range_valid' => $totalRangeValid,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>|null  $existingConfig
+     * @return array<string, mixed>|null
+     */
+    private function extractScoringConfig(?string $scoringVersion, array $data, ?array $existingConfig = null): ?array
+    {
+        if ($scoringVersion !== PsychologicalTestConfigurableScoring::VERSION) {
+            return null;
+        }
+
+        $existing = is_array($existingConfig) ? $existingConfig : [];
+        $weights = array_key_exists('scoring_category_weights', $data)
+            ? ($data['scoring_category_weights'] ?? [])
+            : ($existing['category_weights'] ?? []);
+
+        return PsychologicalTestConfigurableScoring::normalizeConfig([
+            'rule_label' => $data['scoring_rule_label'] ?? ($existing['rule_label'] ?? null),
+            'calculation_mode' => $data['scoring_calculation_mode'] ?? ($existing['calculation_mode'] ?? PsychologicalTestConfigurableScoring::MODE_MIN_MAX),
+            'scale_min' => $data['scoring_scale_min'] ?? ($existing['scale_min'] ?? 1),
+            'scale_max' => $data['scoring_scale_max'] ?? ($existing['scale_max'] ?? 100),
+            'passing_score' => array_key_exists('scoring_passing_score', $data)
+                ? $data['scoring_passing_score']
+                : ($existing['passing_score'] ?? null),
+            'category_weights' => $weights,
+        ]);
     }
 
     /**

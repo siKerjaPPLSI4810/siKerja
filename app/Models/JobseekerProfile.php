@@ -59,6 +59,16 @@ class JobseekerProfile extends Model
         return $this->hasMany(JobseekerAward::class)->orderByDesc('year');
     }
 
+    public function psychologicalTestAttempts(): HasMany
+    {
+        return $this->hasMany(PsychologicalTestAttempt::class)->orderByDesc('id');
+    }
+
+    public function psychologicalTestResults(): HasMany
+    {
+        return $this->hasMany(PsychologicalTestResult::class)->orderByDesc('completed_at')->orderByDesc('id');
+    }
+
     /**
      * Hitung indikator kelengkapan profil pencari kerja (PBI 1.1.2).
      * Terdiri dari 5 bagian: Data Diri, Pendidikan, Kompetensi, Pengalaman, Penghargaan.

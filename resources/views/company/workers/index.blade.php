@@ -14,7 +14,7 @@
             <div>
                 <h4 class="mb-1">Data Pekerja yang Diterima</h4>
                 <div class="text-muted small">
-                    Perusahaan: <strong>{{ $profile->company_name }}</strong> | Catat kandidat yang telah ditetapkan diterima pada proses seleksi (PBI 2.3.3) sebagai pekerja resmi perusahaan.
+                    Perusahaan: <strong>{{ $profile->company_name }}</strong> | Catat kandidat yang telah diterima pada proses seleksi sebagai pekerja resmi perusahaan.
                 </div>
             </div>
             <div class="d-flex gap-2">

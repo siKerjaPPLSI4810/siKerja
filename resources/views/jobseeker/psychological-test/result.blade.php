@@ -32,17 +32,35 @@
                             </dl>
                             @if ($submission->assessment_available)
                                 <p class="text-success">Hasil penilaian tersedia.</p>
-                                @if ($submission->scoring_version === \App\Services\PsychologicalTestPracticeScoring::VERSION
+                                @if (in_array($submission->scoring_version, [
+                                        \App\Services\PsychologicalTestPracticeScoring::VERSION,
+                                        \App\Services\PsychologicalTestConfigurableScoring::VERSION,
+                                    ], true)
                                     && $submission->relationLoaded('result')
                                     && $submission->result?->psychological_test_id === $submission->psychological_test_id)
-                                    <p class="small text-body-secondary">Skor latihan internal siKERJA (skala 1–100).</p>
-                                    <p class="small text-body-secondary">Skor ini belum divalidasi pemerintah sebagai hasil asesmen psikologi.</p>
+                                    @php
+                                        $isConfigurable = $submission->scoring_version === \App\Services\PsychologicalTestConfigurableScoring::VERSION;
+                                        $scaleMax = $submission->result->scoring_snapshot['scale_max'] ?? 100;
+                                    @endphp
+                                    @if ($isConfigurable)
+                                        <p class="small text-body-secondary mb-1">
+                                            {{ $submission->result->assessment_summary ?? 'Penilaian berdasarkan aturan konfigurasi admin pemerintah.' }}
+                                        </p>
+                                        @if ($submission->result->passed_standard === true)
+                                            <p class="small fw-semibold text-success mb-2">Status: Memenuhi Standar</p>
+                                        @elseif ($submission->result->passed_standard === false)
+                                            <p class="small fw-semibold text-warning mb-2">Status: Belum Memenuhi Standar</p>
+                                        @endif
+                                    @else
+                                        <p class="small text-body-secondary">Skor latihan internal siKERJA (skala 1–100).</p>
+                                        <p class="small text-body-secondary">Skor ini belum divalidasi pemerintah sebagai hasil asesmen psikologi.</p>
+                                    @endif
                                     <dl>
                                         <dt>Skor total</dt>
-                                        <dd>{{ $submission->result->total_score }} / 100</dd>
+                                        <dd>{{ $submission->result->total_score }} / {{ $scaleMax }}</dd>
                                         @foreach ($submission->result->category_scores ?? [] as $category => $score)
                                             <dt>{{ $category }}</dt>
-                                            <dd>{{ $score }} / 100</dd>
+                                            <dd>{{ $score }} / {{ $scaleMax }}</dd>
                                         @endforeach
                                     </dl>
                                 @endif

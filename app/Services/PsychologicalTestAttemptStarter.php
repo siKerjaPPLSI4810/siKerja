@@ -53,6 +53,10 @@ class PsychologicalTestAttemptStarter
             ]);
 
             $attempt->scoring_version = $test->scoring_version;
+            if ($test->scoring_version === PsychologicalTestConfigurableScoring::VERSION
+                && $test->getConnection()->getSchemaBuilder()->hasColumn('psychological_test_attempts', 'scoring_config')) {
+                $attempt->scoring_config = PsychologicalTestConfigurableScoring::normalizeConfig($test->scoring_config);
+            }
             $attempt->save();
 
             $attempt->questions()->createMany($snapshots);

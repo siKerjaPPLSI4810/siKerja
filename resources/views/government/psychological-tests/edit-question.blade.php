@@ -11,7 +11,6 @@
         <div class="col-12 col-lg-9">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white">
-                    <span class="badge bg-primary-subtle text-primary mb-1">PBI 3.3.3</span>
                     <h1 class="h5 mb-0">Ubah Butir Soal &amp; Bobot Penilaian</h1>
                 </div>
                 <div class="card-body">

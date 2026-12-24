@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Company\CompanyApplicantController;
 use App\Http\Controllers\Company\CompanyAuthController;
 use App\Http\Controllers\Company\CompanyJobController;
@@ -123,8 +124,12 @@ Route::prefix('pemerintah')->name('government.')
                 ->whereNumber('psychologicalTest')->name('edit');
             Route::put('/{psychologicalTest}', [$psychController, 'update'])
                 ->whereNumber('psychologicalTest')->name('update');
+            Route::patch('/{psychologicalTest}/aturan-penilaian', [$psychController, 'updateScoringRule'])
+                ->whereNumber('psychologicalTest')->name('scoring.update');
             Route::patch('/{psychologicalTest}/status', [$psychController, 'toggleActive'])
                 ->whereNumber('psychologicalTest')->name('toggle-active');
+            Route::patch('/{psychologicalTest}/jadikan-utama', [$psychController, 'setPrimary'])
+                ->whereNumber('psychologicalTest')->name('set-primary');
             Route::delete('/{psychologicalTest}', [$psychController, 'destroy'])
                 ->whereNumber('psychologicalTest')->name('destroy');
 
@@ -171,9 +176,13 @@ Route::get('/', function (Request $request, NikVerificationService $nikService) 
 Route::get('/lowongan', [PublicController::class, 'jobs'])->name('jobs.index');
 Route::get('/lowongan/{id}', [PublicController::class, 'jobDetail'])->whereNumber('id')->name('jobs.show');
 
-// Alias standar autentikasi Laravel
-Route::get('/login', [JobseekerAuthController::class, 'showLogin'])->middleware('guest')->name('login');
-Route::get('/register', [JobseekerAuthController::class, 'showRegister'])->middleware('guest')->name('register');
+// Autentikasi tunggal SIkERJA (Pencari Kerja, Perusahaan, dan Admin Pemerintah)
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/register', [JobseekerAuthController::class, 'showRegister'])->name('register');
+});
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 // Epic 1 - Feature 1.1 & 1.2
 Route::prefix('pencari-kerja')->name('jobseeker.')->group(function () {
@@ -183,8 +192,8 @@ Route::prefix('pencari-kerja')->name('jobseeker.')->group(function () {
         Route::post('/daftar', [JobseekerAuthController::class, 'register'])->name('register.submit');
         Route::post('/cek-nik', [JobseekerAuthController::class, 'checkNik'])->name('nik.check');
 
-        Route::get('/masuk', [JobseekerAuthController::class, 'showLogin'])->name('login');
-        Route::post('/masuk', [JobseekerAuthController::class, 'login'])->name('login.submit');
+        Route::get('/masuk', fn () => redirect()->route('login'))->name('login');
+        Route::post('/masuk', [AuthController::class, 'login'])->name('login.submit');
     });
 
     Route::middleware(['auth', 'can:access-job-applications'])->group(function () {
@@ -248,8 +257,8 @@ Route::prefix('perusahaan')->name('company.')->group(function () {
         Route::post('/daftar', [CompanyAuthController::class, 'register'])->name('register.submit');
         Route::post('/cek-identitas', [CompanyAuthController::class, 'checkIdentity'])->name('identity.check');
 
-        Route::get('/masuk', [CompanyAuthController::class, 'showLogin'])->name('login');
-        Route::post('/masuk', [CompanyAuthController::class, 'login'])->name('login.submit');
+        Route::get('/masuk', fn () => redirect()->route('login'))->name('login');
+        Route::post('/masuk', [AuthController::class, 'login'])->name('login.submit');
     });
 
     Route::middleware('auth')->group(function () {

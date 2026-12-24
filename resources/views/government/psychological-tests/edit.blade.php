@@ -11,12 +11,11 @@
         <div class="col-12 col-lg-8">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white">
-                    <span class="badge bg-primary-subtle text-primary mb-1">PBI 3.3.3</span>
                     <h1 class="h5 mb-0">Ubah Konfigurasi &amp; Aturan Penilaian Paket Tes</h1>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info small">
-                        Perubahan konfigurasi hanya berlaku untuk <strong>sesi baru</strong> di PBI 1.3.1. Sesi yang sedang berjalan maupun hasil terdahulu tetap memakai snapshot saat sesi dimulai.
+                        Perubahan konfigurasi hanya berlaku untuk <strong>sesi tes baru</strong>. Sesi yang sedang dikerjakan maupun hasil terdahulu tetap aman dan tidak berubah.
                     </div>
 
                     <form method="POST" action="{{ route('government.psychological-tests.update', ['psychologicalTest' => $test->id]) }}">
@@ -43,20 +42,29 @@
                             </div>
 
                             <div class="col-12 col-md-8">
-                                <label for="test-scoring-version" class="form-label fw-semibold">Versi Aturan Penilaian (Kontrak PBI 1.3.1)</label>
+                                <label for="test-scoring-version" class="form-label fw-semibold">Versi Aturan Penilaian</label>
                                 <select id="test-scoring-version" name="scoring_version" class="form-select @error('scoring_version') is-invalid @enderror">
                                     <option value="">-- Belum ditetapkan (tolak sesi baru) --</option>
                                     @foreach ($supportedVersions as $versionKey => $versionLabel)
                                         <option value="{{ $versionKey }}" @selected(old('scoring_version', $test->scoring_version) === $versionKey)>{{ $versionLabel }}</option>
                                     @endforeach
                                 </select>
+                                <div class="form-text">Anda dapat mengganti aturan penilaian atau mengatur parameter kustom untuk sesi baru.</div>
                                 @error('scoring_version') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                         </div>
 
-                        <div class="form-check form-switch mb-4">
+                        @include('government.psychological-tests.partials.scoring-config-fields', [
+                            'selectId' => 'test-scoring-version',
+                            'panelId' => 'edit-scoring-panel',
+                            'currentVersion' => $test->scoring_version,
+                            'scoringConfig' => $scoringConfig,
+                            'calculationModes' => $calculationModes,
+                        ])
+
+                        <div class="form-check form-switch mt-4 mb-4">
                             <input id="test-is-active" type="checkbox" name="is_active" value="1" class="form-check-input" @checked(old('is_active', $test->is_active))>
-                            <label for="test-is-active" class="form-check-label">Paket aktif untuk disajikan ke PBI 1.3.1</label>
+                            <label for="test-is-active" class="form-check-label">Aktifkan paket untuk peserta tes</label>
                         </div>
 
                         <div class="d-flex gap-2">

@@ -10,7 +10,7 @@
              data-submit-url="{{ route('jobseeker.psychological.attempts.submit', $attempt) }}"
              data-expires-at="{{ $attempt->expiresAt()->getTimestampMs() }}"
              data-server-time="{{ now()->getTimestampMs() }}">
-            <a href="{{ route('jobseeker.psychological.test') }}" class="d-inline-block mb-3">Petunjuk tes</a>
+            <a href="{{ route('jobseeker.psychological.test') }}" class="d-inline-block mb-3">&larr; Petunjuk tes</a>
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
                 <h1 class="h2 mb-0">{{ $attempt->test_title }}</h1>
                 <div class="bg-primary text-white rounded px-3 py-2 text-center">
@@ -30,6 +30,9 @@
                         <span class="text-body-secondary" id="test-progress-text"></span>
                     </div>
                     <progress class="w-100 mb-3" id="test-progress" aria-label="Progres jawaban tersimpan"></progress>
+
+                    <div id="test-question-nav" class="d-flex flex-wrap gap-1 mb-4" aria-label="Navigasi nomor soal"></div>
+
                     <fieldset id="test-choices" class="mb-4">
                         <legend id="test-question-text" class="h5" tabindex="-1"></legend>
                         <p id="test-category" class="small text-body-secondary"></p>
