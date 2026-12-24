@@ -34,6 +34,7 @@ class PsychologicalTestAssessment
                 return $existing;
             }
 
+            // Pilih mesin perhitungan skor sesuai versi penilaian yang tercatat pada sesi.
             $scores = match ($attempt->scoring_version) {
                 PsychologicalTestPracticeScoring::VERSION => $this->practiceScoring->calculate($attempt) + [
                     'passed_standard' => null,
