@@ -38,3 +38,11 @@ Berdasarkan Product Backlog resmi Kelompok C SI4810:
 - `resources/views/jobseeker/psychological-test/attempt.blade.php`
 - `resources/views/jobseeker/psychological-test/submitted.blade.php`
 - `public/js/psychological-test.js`
+
+## 6. Alur Pengerjaan Tes
+
+1. Pencari kerja membuka halaman `/pencari-kerja/tes-psikologi`.
+2. Jika belum ada paket aktif, sistem menampilkan *empty state*.
+3. Jika paket aktif tersedia, peserta melihat ringkasan paket (judul, jumlah soal, durasi) dan petunjuk pengerjaan.
+4. Peserta memulai tes, memilih opsi jawaban (A–D) yang tersimpan otomatis (*auto-save*), lalu berpindah antarsoal.
+5. Saat mengumpulkan, peserta mengonfirmasi dialog `window.confirm` sebelum jawaban dikunci sebagai terkumpul.
