@@ -70,6 +70,7 @@ class PsychologicalTestController extends Controller
             ])->header('Cache-Control', 'no-store');
         }
 
+        // Ambil satu paket tes aktif beserta jumlah soalnya untuk halaman instruksi.
         $test = DB::table('psychological_tests')
             ->select('title', 'description', 'duration_minutes')
             ->selectSub(
