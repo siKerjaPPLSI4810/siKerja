@@ -22,3 +22,10 @@ File lokal `tests/Browser/Pbi131PsychologicalTestTakingTest.php` (belum di-merge
 
 1. `test_jobseeker_sees_empty_state_when_no_active_package_exists`
 2. `test_jobseeker_can_start_answer_and_submit_psychological_test`
+
+## 4. Skenario Laravel Dusk — PBI 1.3.2 (Lokal)
+
+File lokal `tests/Browser/Pbi132PsychologicalTestResultTest.php` (belum di-merge ke `main`) mencakup 2 skenario:
+
+1. `test_jobseeker_can_view_own_psychological_test_score_result`
+2. `test_other_jobseeker_cannot_view_another_users_psychological_test_result`
