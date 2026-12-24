@@ -46,3 +46,12 @@ Berdasarkan Product Backlog resmi Kelompok C SI4810:
 3. Jika paket aktif tersedia, peserta melihat ringkasan paket (judul, jumlah soal, durasi) dan petunjuk pengerjaan.
 4. Peserta memulai tes, memilih opsi jawaban (A–D) yang tersimpan otomatis (*auto-save*), lalu berpindah antarsoal.
 5. Saat mengumpulkan, peserta mengonfirmasi dialog `window.confirm` sebelum jawaban dikunci sebagai terkumpul.
+
+## 7. Validasi Konfigurasi Sebelum Mulai
+
+`PsychologicalTestConfigurationValidator` memeriksa kesiapan paket sebelum sesi dimulai, meliputi:
+
+- Status paket aktif (`is_active`) dan durasi bernilai integer positif (`duration_minutes > 0`).
+- Ketersediaan soal dalam paket (tidak kosong).
+- Versi penilaian (`scoring_version`) yang didukung (`practice-min-max-v1` serta dukungan konfigurasi penilaian baru pada PR #17).
+- Kelengkapan teks judul, pertanyaan, kategori, urutan soal (`question_order`), opsi A–D, bobot integer, serta validitas rentang skor.
