@@ -38,3 +38,13 @@ Fitur PBI 1.3.1 dan 1.3.2 bergantung pada PBI 3.3.3 (KF-14, *Mengelola Tes Psiko
 - `2026_11_13_000004_version_psychological_test_scoring`
 - `2026_12_01_000001_add_scoring_version_to_psychological_tests`
 - `2026_12_24_000001_add_scoring_config_to_psychological_tests_and_attempts`
+
+## 6. Pembaruan Skema Scoring Config (PR #17)
+
+Pada PR #17, ditambahkan service `PsychologicalTestConfigurableScoring` serta tiga kolom JSON *nullable*:
+
+- `scoring_config` pada tabel `psychological_tests`
+- `scoring_config` pada tabel `psychological_test_attempts`
+- `scoring_snapshot` pada tabel `psychological_test_results`
+
+Seluruh environment (lokal maupun deployment) perlu menjalankan migrasi non-destruktif (`php artisan migrate`) agar kolom dan tabel tersebut tersedia.
