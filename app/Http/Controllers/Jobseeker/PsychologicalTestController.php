@@ -125,6 +125,7 @@ class PsychologicalTestController extends Controller
                 ->first();
         }
 
+        // Tampilkan pemberitahuan jika versi penilaian paket aktif belum didukung sistem.
         if ($test !== null && (int) $test->question_count > 0 && $activeAttempt === null
             && Schema::hasColumn('psychological_tests', 'scoring_version')) {
             $activeModel = PsychologicalTest::query()
