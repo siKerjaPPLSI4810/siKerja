@@ -20,3 +20,8 @@
 - **Controller:** `app/Http/Controllers/Jobseeker/PsychologicalTestResultController.php`
 - **Services:** `app/Services/PsychologicalTestAssessment.php`, `app/Services/PsychologicalTestPracticeScoring.php`
 - **View:** `resources/views/jobseeker/psychological-test/result.blade.php`
+
+## 3. Pembatasan Akses
+
+- Pencari kerja hanya dapat melihat hasil tes milik akunnya sendiri setelah sesi dikumpulkan.
+- Akun pencari kerja lain yang belum mengumpulkan tes akan melihat informasi bahwa tes belum dikumpulkan dan tidak dapat mengakses hasil maupun detail paket peserta lain.
