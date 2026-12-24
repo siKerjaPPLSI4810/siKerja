@@ -26,6 +26,7 @@ class PsychologicalTestResultController extends Controller
                 ->select('id', 'test_title', 'submitted_at');
 
             if (Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')) {
+                // Tandai apakah data hasil penilaian sudah tersedia untuk tiap sesi.
                 $history->withExists([
                     'result as assessment_available' => fn (Builder $result) => $result
                         ->whereColumn('psychological_test_results.jobseeker_profile_id', 'psychological_test_attempts.jobseeker_profile_id')
