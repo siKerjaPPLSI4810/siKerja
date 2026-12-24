@@ -80,6 +80,7 @@ class PsychologicalTestAttemptController extends Controller
             ]);
             abort_if($attempt->hasExpired(), 409, 'Waktu pengerjaan tes sudah berakhir.');
 
+            // Normalisasi pilihan ke huruf kecil lalu simpan secara idempoten dengan upsert.
             $selectedOption = strtolower($validated['selected_option']);
             $question->answer()->upsert(
                 [['selected_option' => $selectedOption]],
