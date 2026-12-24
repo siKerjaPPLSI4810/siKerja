@@ -29,3 +29,12 @@
 ## 4. Keterkaitan dengan PBI 3.3.3
 
 Fitur PBI 1.3.1 dan 1.3.2 bergantung pada PBI 3.3.3 (KF-14, *Mengelola Tes Psikologi Standar Pemerintah*) untuk penyediaan paket soal dan aturan penilaian. Pada `main` terbaru (PR #17), `DatabaseSeeder` telah memanggil `GovernmentWorkforceMappingSeeder` yang memuat paket uji *Tes Psikologi Standar Pemerintah - Paket A*.
+
+## 5. Daftar Migrasi Terkait
+
+- `2026_11_13_000001_create_psychological_test_attempt_tables`
+- `2026_11_13_000002_add_submitted_at_to_psychological_test_attempts`
+- `2026_11_13_000003_link_psychological_test_results_to_attempts`
+- `2026_11_13_000004_version_psychological_test_scoring`
+- `2026_12_01_000001_add_scoring_version_to_psychological_tests`
+- `2026_12_24_000001_add_scoring_config_to_psychological_tests_and_attempts`
