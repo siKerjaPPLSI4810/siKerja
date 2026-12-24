@@ -9,7 +9,10 @@ use DomainException;
 
 class PsychologicalTestAttemptStarter
 {
-    public function __construct(private PsychologicalTestConfigurationValidator $configuration = new PsychologicalTestConfigurationValidator) {}
+    public function __construct(
+        private PsychologicalTestConfigurationValidator $configuration = new PsychologicalTestConfigurationValidator,
+        private PsychologicalTestPolicyService $policy = new PsychologicalTestPolicyService,
+    ) {}
 
     public function resumeOrStart(JobseekerProfile $profile): PsychologicalTestAttempt
     {
@@ -32,6 +35,8 @@ class PsychologicalTestAttemptStarter
             if ($test === null) {
                 throw new DomainException('Belum ada paket tes psikologi yang aktif.');
             }
+
+            $this->policy->assertCanStartNewAttempt($profile, $test);
 
             return $this->start($profile, $test);
         }, 3);

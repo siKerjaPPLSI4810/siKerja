@@ -22,6 +22,12 @@ class PsychologicalTestConfigurationValidator
         if ($questions->isEmpty()) {
             $this->reject($test, 'no_questions', message: 'Paket tes psikologi belum memiliki soal.');
         }
+        if ($test->min_questions_per_package !== null && $questions->count() < (int) $test->min_questions_per_package) {
+            $this->reject($test, 'below_min_questions', message: "Jumlah soal pada paket ({$questions->count()}) belum memenuhi batas minimal ({$test->min_questions_per_package} soal).");
+        }
+        if ($test->max_questions_per_package !== null && $questions->count() > (int) $test->max_questions_per_package) {
+            $this->reject($test, 'above_max_questions', message: "Jumlah soal pada paket ({$questions->count()}) melebihi batas maksimal ({$test->max_questions_per_package} soal).");
+        }
         $supportedVersions = [
             PsychologicalTestPracticeScoring::VERSION,
             PsychologicalTestConfigurableScoring::VERSION,
@@ -71,9 +77,10 @@ class PsychologicalTestConfigurationValidator
             }
 
             $category = $question->category;
-            $categories[$category] ??= ['minimum' => 0, 'maximum' => 0];
+            $categories[$category] ??= ['minimum' => 0, 'maximum' => 0, 'count' => 0];
             $categories[$category]['minimum'] += min($scores);
             $categories[$category]['maximum'] += max($scores);
+            $categories[$category]['count']++;
             $snapshots[] = [
                 'source_question_id' => $id,
                 'question_text' => $question->question_text,
@@ -82,6 +89,15 @@ class PsychologicalTestConfigurationValidator
                 'options' => $options,
                 'scores' => $scores,
             ];
+        }
+
+        if ($test->min_questions_per_category !== null) {
+            $minPerCat = (int) $test->min_questions_per_category;
+            foreach ($categories as $range) {
+                if ($range['count'] < $minPerCat) {
+                    $this->reject($test, 'below_min_questions_per_category', message: "Setiap kategori soal pada paket wajib memiliki minimal {$minPerCat} soal.");
+                }
+            }
         }
 
         if ($configurableMode === PsychologicalTestConfigurableScoring::MODE_PERCENTAGE_MAX) {
