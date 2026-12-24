@@ -4,3 +4,12 @@
 - **ID PBI / KF:** 1.3.2 / KF-05
 - **Sprint:** Sprint 2
 - **Penanggung Jawab:** Muhammad Jadzlan Luthfi
+
+## 1. User Story dan Kriteria Penerimaan
+
+> Sebagai pencari kerja, saya ingin melihat hasil tes psikologi agar mengetahui hasil tes saya.
+
+**Kriteria Penerimaan:**
+
+1. Hasil ditampilkan sesuai aturan penilaian yang berlaku.
+2. Hanya pihak berwenang yang dapat mengakses hasil tes.
