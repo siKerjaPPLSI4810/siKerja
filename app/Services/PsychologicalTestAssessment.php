@@ -16,6 +16,7 @@ class PsychologicalTestAssessment
     public function assess(PsychologicalTestAttempt $attempt): PsychologicalTestResult
     {
         return $attempt->getConnection()->transaction(function () use ($attempt): PsychologicalTestResult {
+            // Kunci baris sesi dalam transaksi agar perhitungan hasil tidak berjalan ganda.
             $attempt = $attempt->newQuery()->lockForUpdate()->findOrFail($attempt->getKey());
             if ($attempt->submitted_at === null) {
                 throw new DomainException('Tes belum dikumpulkan.');
