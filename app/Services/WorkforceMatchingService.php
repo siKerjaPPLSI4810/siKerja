@@ -179,11 +179,27 @@ class WorkforceMatchingService
             : collect();
 
         $latestTestScores = PsychologicalTestResult::query()
+            ->with('test:id,recognized_score_policy')
             ->orderByDesc('completed_at')
             ->orderByDesc('id')
-            ->get(['jobseeker_profile_id', 'total_score', 'completed_at'])
-            ->unique('jobseeker_profile_id')
-            ->keyBy('jobseeker_profile_id');
+            ->get(['id', 'jobseeker_profile_id', 'psychological_test_id', 'total_score', 'completed_at'])
+            ->groupBy('jobseeker_profile_id')
+            ->map(function (Collection $results) {
+                $latestPackageId = $results->first()?->psychological_test_id;
+                $packageResults = $results->where('psychological_test_id', $latestPackageId)->values();
+                $policy = $packageResults->first()?->test?->recognized_score_policy
+                    ?: PsychologicalTestPolicyService::SCORE_POLICY_LATEST;
+
+                return match ($policy) {
+                    PsychologicalTestPolicyService::SCORE_POLICY_HIGHEST => $packageResults->sort(function ($a, $b): int {
+                        return ($b->total_score <=> $a->total_score) ?: ($b->completed_at <=> $a->completed_at) ?: ($b->id <=> $a->id);
+                    })->first(),
+                    PsychologicalTestPolicyService::SCORE_POLICY_FIRST => $packageResults->sort(function ($a, $b): int {
+                        return ($a->completed_at <=> $b->completed_at) ?: ($a->id <=> $b->id);
+                    })->first(),
+                    default => $packageResults->first(),
+                };
+            });
 
         $evaluated = $profiles
             ->map(function (JobseekerProfile $profile) use (

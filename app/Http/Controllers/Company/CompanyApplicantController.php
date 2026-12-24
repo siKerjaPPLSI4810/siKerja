@@ -8,8 +8,7 @@ use App\Models\JobApplication;
 use App\Models\JobPosting;
 use App\Models\PsychologicalTestAttempt;
 use App\Services\CvPdfGenerator;
-use App\Services\PsychologicalTestConfigurableScoring;
-use App\Services\PsychologicalTestPracticeScoring;
+use App\Services\PsychologicalTestPolicyService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\RedirectResponse;
@@ -255,32 +254,7 @@ class CompanyApplicantController extends Controller
         $jobseeker = $jobApplication->jobseeker;
         $completeness = $jobseeker->calculateCompleteness();
 
-        $latestPsychSubmission = null;
-        if (Schema::hasColumn('psychological_test_attempts', 'submitted_at')
-            && Schema::hasColumn('psychological_test_attempts', 'scoring_version')
-            && Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')
-            && Schema::hasColumn('psychological_test_results', 'scoring_version')) {
-            $supportedVersions = [
-                PsychologicalTestPracticeScoring::VERSION,
-                PsychologicalTestConfigurableScoring::VERSION,
-            ];
-            $resultColumns = ['psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'category_scores', 'completed_at', 'scoring_version', 'passed_standard', 'assessment_summary'];
-            if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
-                $resultColumns[] = 'scoring_snapshot';
-            }
-            $latestPsychSubmission = PsychologicalTestAttempt::whereBelongsTo($jobseeker)
-                ->whereNotNull('submitted_at')
-                ->whereIn('scoring_version', $supportedVersions)
-                ->with([
-                    'result' => fn (HasOne $result) => $result
-                        ->where('jobseeker_profile_id', $jobseeker->id)
-                        ->whereIn('scoring_version', $supportedVersions)
-                        ->select($resultColumns),
-                ])
-                ->orderByDesc('submitted_at')
-                ->orderByDesc('id')
-                ->first(['id', 'psychological_test_id', 'test_title', 'submitted_at', 'scoring_version']);
-        }
+        $latestPsychSubmission = (new PsychologicalTestPolicyService)->recognizedSubmissionForProfile($jobseeker);
 
         $selectionOptions = [];
         foreach (JobApplication::SELECTION_STATUSES as $statusKey) {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Jobseeker;
 use App\Http\Controllers\Controller;
 use App\Models\PsychologicalTestAttempt;
 use App\Services\PsychologicalTestConfigurableScoring;
+use App\Services\PsychologicalTestPolicyService;
 use App\Services\PsychologicalTestPracticeScoring;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -18,6 +19,7 @@ class PsychologicalTestResultController extends Controller
     {
         $profile = $request->user()->jobseekerProfile;
         $submissions = null;
+        $recognizedAttemptIds = [];
 
         if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
             $history = PsychologicalTestAttempt::whereBelongsTo($profile)
@@ -41,12 +43,17 @@ class PsychologicalTestResultController extends Controller
                     if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
                         $resultColumns[] = 'scoring_snapshot';
                     }
-                    $history->addSelect('psychological_test_id', 'scoring_version')->with([
+                    $withRelations = [
                         'result' => fn (HasOne $result) => $result
                             ->where('jobseeker_profile_id', $profile->id)
                             ->whereIn('scoring_version', $supportedVersions)
                             ->select($resultColumns),
-                    ]);
+                    ];
+                    if (Schema::hasColumn('psychological_tests', 'recognized_score_policy')) {
+                        $withRelations['test'] = fn ($test) => $test->select('id', 'recognized_score_policy');
+                        $recognizedAttemptIds = (new PsychologicalTestPolicyService)->recognizedAttemptIdsByTest($profile);
+                    }
+                    $history->addSelect('psychological_test_id', 'scoring_version')->with($withRelations);
                 }
             }
 
@@ -55,6 +62,7 @@ class PsychologicalTestResultController extends Controller
 
         return response()->view('jobseeker.psychological-test.result', [
             'submissions' => $submissions,
+            'recognizedAttemptIds' => $recognizedAttemptIds,
         ])->header('Cache-Control', 'no-store');
     }
 }

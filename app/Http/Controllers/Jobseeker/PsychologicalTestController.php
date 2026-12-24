@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PsychologicalTest;
 use App\Models\PsychologicalTestAttempt;
 use App\Services\PsychologicalTestConfigurableScoring;
+use App\Services\PsychologicalTestPolicyService;
 use App\Services\PsychologicalTestPracticeScoring;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -83,6 +84,7 @@ class PsychologicalTestController extends Controller
         $activeAttempt = null;
         $latestSubmission = null;
         $configurationNotice = null;
+        $attemptPolicy = null;
 
         if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
             $activeAttempt = PsychologicalTestAttempt::whereBelongsTo($profile)
@@ -121,19 +123,42 @@ class PsychologicalTestController extends Controller
                 ->first();
         }
 
-        if ($test !== null && (int) $test->question_count > 0 && $activeAttempt === null
-            && Schema::hasColumn('psychological_tests', 'scoring_version')) {
+        if ($test !== null && Schema::hasColumn('psychological_tests', 'scoring_version')) {
+            $activeColumns = ['id', 'scoring_version'];
+            if (Schema::hasColumn('psychological_tests', 'max_attempts')) {
+                $activeColumns = array_merge($activeColumns, [
+                    'max_attempts',
+                    'cooldown_days',
+                    'recognized_score_policy',
+                    'min_questions_per_package',
+                    'max_questions_per_package',
+                    'min_questions_per_category',
+                ]);
+            }
+
             $activeModel = PsychologicalTest::query()
                 ->where('is_active', true)
                 ->orderBy('id')
-                ->first(['id', 'scoring_version']);
+                ->first($activeColumns);
 
-            $supportedVersions = [
-                PsychologicalTestPracticeScoring::VERSION,
-                PsychologicalTestConfigurableScoring::VERSION,
-            ];
-            if ($activeModel !== null && ! in_array($activeModel->scoring_version, $supportedVersions, true)) {
-                $configurationNotice = 'Versi penilaian paket tes ini belum ditetapkan oleh pengelola pemerintah. Sesi baru baru dapat dimulai setelah konfigurasi penilaian diaktifkan.';
+            if ($activeModel !== null) {
+                if ($profile !== null && Schema::hasColumn('psychological_tests', 'max_attempts')) {
+                    $attemptPolicy = (new PsychologicalTestPolicyService)->evaluateEligibility($profile, $activeModel);
+                }
+
+                if ((int) $test->question_count > 0 && $activeAttempt === null) {
+                    $supportedVersions = [
+                        PsychologicalTestPracticeScoring::VERSION,
+                        PsychologicalTestConfigurableScoring::VERSION,
+                    ];
+                    if (! in_array($activeModel->scoring_version, $supportedVersions, true)) {
+                        $configurationNotice = 'Versi penilaian paket tes ini belum ditetapkan oleh pengelola pemerintah. Sesi baru baru dapat dimulai setelah konfigurasi penilaian diaktifkan.';
+                    } elseif ($activeModel->min_questions_per_package !== null && (int) $test->question_count < (int) $activeModel->min_questions_per_package) {
+                        $configurationNotice = "Jumlah soal pada paket ({$test->question_count}) belum memenuhi target minimal ({$activeModel->min_questions_per_package} soal).";
+                    } elseif ($activeModel->max_questions_per_package !== null && (int) $test->question_count > (int) $activeModel->max_questions_per_package) {
+                        $configurationNotice = "Jumlah soal pada paket ({$test->question_count}) melebihi batas maksimal ({$activeModel->max_questions_per_package} soal).";
+                    }
+                }
             }
         }
 
@@ -142,6 +167,7 @@ class PsychologicalTestController extends Controller
             'activeAttempt' => $activeAttempt,
             'latestSubmission' => $latestSubmission,
             'configurationNotice' => $configurationNotice,
+            'attemptPolicy' => $attemptPolicy,
         ]);
     }
 }
