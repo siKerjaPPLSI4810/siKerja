@@ -88,6 +88,7 @@ class PsychologicalTestController extends Controller
         $configurationNotice = null;
 
         if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
+            // Cari sesi aktif milik profil yang belum dikirim dan belum melewati batas waktu.
             $activeAttempt = PsychologicalTestAttempt::whereBelongsTo($profile)
                 ->whereNull('submitted_at')
                 ->withCount(['questions', 'answers'])
