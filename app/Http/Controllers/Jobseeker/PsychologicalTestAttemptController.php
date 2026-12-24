@@ -122,6 +122,7 @@ class PsychologicalTestAttemptController extends Controller
             return $attempt;
         }, 3);
 
+        // Jalankan penilaian otomatis jika versi skor aktif dan skema kolom hasil tersedia.
         if ($submitted->scoring_version !== null
             && DB::connection()->getSchemaBuilder()->hasColumn('psychological_test_results', 'scoring_version')) {
             try {
