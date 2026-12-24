@@ -28,6 +28,7 @@ class PsychologicalTestAttemptStarter
                 return $attempt;
             }
 
+            // Ambil paket tes aktif pertama yang disiapkan admin pemerintah untuk sesi baru.
             $test = PsychologicalTest::where('is_active', true)->orderBy('id')->first();
 
             if ($test === null) {
