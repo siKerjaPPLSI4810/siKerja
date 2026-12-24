@@ -34,3 +34,10 @@ File lokal `tests/Browser/Pbi132PsychologicalTestResultTest.php` (belum di-merge
 
 - Pengujian Dusk dijalankan pada server lokal sementara `127.0.0.1:8001` dengan file SQLite terisolasi (`database/dusk.sqlite`) dan validasi guard pada `setUp()` agar tidak menyentuh database MySQL.
 - **Status:** `PASS` — 4 tests, 19 assertions (terverifikasi pada mode *headless* dan visual Chrome di branch lokal `Lan/fix-code-smell`).
+
+## 6. Ringkasan Refactoring Code Smell (Lokal)
+
+Pada branch lokal `Lan/fix-code-smell` (belum di-merge ke `main`), diterapkan refactoring *Extract Method* untuk menurunkan kompleksitas tanpa mengubah perilaku validasi/perhitungan:
+
+- `app/Services/PsychologicalTestPracticeScoring.php` (`calculate()`): *max CC* turun dari 15 menjadi 3.
+- `app/Services/PsychologicalTestConfigurationValidator.php` (`snapshots()`): *Cognitive Complexity* turun dari 23 menjadi maks 6 (batas 15). Perlu penyesuaian ulang dengan dukungan `scoring_config` dari PR #17 sebelum di-merge ke `main`.
