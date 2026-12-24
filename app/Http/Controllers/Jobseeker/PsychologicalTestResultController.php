@@ -53,6 +53,7 @@ class PsychologicalTestResultController extends Controller
                 }
             }
 
+            // Urutkan riwayat dari pengumpulan terbaru dengan paginasi 10 data per halaman.
             $submissions = $history->orderByDesc('submitted_at')->orderByDesc('id')->paginate(10);
         }
 
