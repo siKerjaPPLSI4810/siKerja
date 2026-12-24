@@ -35,6 +35,7 @@ class PsychologicalTestResultController extends Controller
 
                 if (Schema::hasColumn('psychological_test_results', 'scoring_version')
                     && Schema::hasColumn('psychological_test_attempts', 'scoring_version')) {
+                    // Muat rincian skor hanya untuk versi penilaian yang didukung aplikasi.
                     $supportedVersions = [
                         PsychologicalTestPracticeScoring::VERSION,
                         PsychologicalTestConfigurableScoring::VERSION,
