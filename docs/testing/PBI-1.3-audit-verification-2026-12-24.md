@@ -15,3 +15,10 @@ Dokumen ini merangkum hasil pengujian dan refactoring lokal untuk PBI 1.3.1 dan 
 - **Environment:** PHP 8.4.27, PHPUnit 12.5.40, database SQLite `:memory:`
 - **Status:** `PASS` — 89 tests, 867 assertions (`ExitCode: 0`)
 - **Catatan:** Dijalankan pada branch lokal `Lan/fix-code-smell` setelah refactoring lokal; belum dijalankan ulang terhadap commit `bfc7272` (`origin/main`).
+
+## 3. Skenario Laravel Dusk — PBI 1.3.1 (Lokal)
+
+File lokal `tests/Browser/Pbi131PsychologicalTestTakingTest.php` (belum di-merge ke `main`) mencakup 2 skenario:
+
+1. `test_jobseeker_sees_empty_state_when_no_active_package_exists`
+2. `test_jobseeker_can_start_answer_and_submit_psychological_test`
