@@ -41,3 +41,9 @@ Pada branch lokal `Lan/fix-code-smell` (belum di-merge ke `main`), diterapkan re
 
 - `app/Services/PsychologicalTestPracticeScoring.php` (`calculate()`): *max CC* turun dari 15 menjadi 3.
 - `app/Services/PsychologicalTestConfigurationValidator.php` (`snapshots()`): *Cognitive Complexity* turun dari 23 menjadi maks 6 (batas 15). Perlu penyesuaian ulang dengan dukungan `scoring_config` dari PR #17 sebelum di-merge ke `main`.
+
+## 7. Tindak Lanjut
+
+1. Koordinasi dengan tim terkait eksekusi migrasi non-destruktif (`php artisan migrate --force`) pada environment deployment dan menonaktifkan `APP_DEBUG` setelah pengecekan selesai.
+2. Menyelaraskan branch `Lan/fix-code-smell` terhadap `origin/main` (`bfc7272`), terutama pada `PsychologicalTestConfigurationValidator.php`, `composer.lock`, dan `phpunit.dusk.xml`.
+3. Menjalankan ulang PHPUnit dan Laravel Dusk setelah sinkronisasi selesai.
