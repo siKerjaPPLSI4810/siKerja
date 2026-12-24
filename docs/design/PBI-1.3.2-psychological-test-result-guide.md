@@ -25,3 +25,7 @@
 
 - Pencari kerja hanya dapat melihat hasil tes milik akunnya sendiri setelah sesi dikumpulkan.
 - Akun pencari kerja lain yang belum mengumpulkan tes akan melihat informasi bahwa tes belum dikumpulkan dan tidak dapat mengakses hasil maupun detail paket peserta lain.
+
+## 4. Keterkaitan dengan PBI 3.3.3
+
+Fitur PBI 1.3.1 dan 1.3.2 bergantung pada PBI 3.3.3 (KF-14, *Mengelola Tes Psikologi Standar Pemerintah*) untuk penyediaan paket soal dan aturan penilaian. Pada `main` terbaru (PR #17), `DatabaseSeeder` telah memanggil `GovernmentWorkforceMappingSeeder` yang memuat paket uji *Tes Psikologi Standar Pemerintah - Paket A*.
