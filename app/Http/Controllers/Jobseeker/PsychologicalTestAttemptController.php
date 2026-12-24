@@ -111,6 +111,7 @@ class PsychologicalTestAttemptController extends Controller
             abort_if($submittedAt->greaterThanOrEqualTo($attempt->expiresAt()), 409, 'Waktu pengerjaan tes sudah berakhir.');
 
             $questions = $attempt->questions();
+            // Tolak pengumpulan apabila masih ada soal yang belum memiliki jawaban.
             if (! (clone $questions)->exists() || $questions->whereDoesntHave('answer')->exists()) {
                 throw ValidationException::withMessages(['answers' => 'Lengkapi semua jawaban sebelum menyelesaikan tes.']);
             }
