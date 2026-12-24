@@ -20,11 +20,13 @@ class PsychologicalTestResultController extends Controller
         $submissions = null;
 
         if ($profile !== null && Schema::hasColumn('psychological_test_attempts', 'submitted_at')) {
+            // Ambil riwayat sesi tes milik akun ini yang sudah resmi dikumpulkan.
             $history = PsychologicalTestAttempt::whereBelongsTo($profile)
                 ->whereNotNull('submitted_at')
                 ->select('id', 'test_title', 'submitted_at');
 
             if (Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')) {
+                // Tandai apakah data hasil penilaian sudah tersedia untuk tiap sesi.
                 $history->withExists([
                     'result as assessment_available' => fn (Builder $result) => $result
                         ->whereColumn('psychological_test_results.jobseeker_profile_id', 'psychological_test_attempts.jobseeker_profile_id')
@@ -33,6 +35,7 @@ class PsychologicalTestResultController extends Controller
 
                 if (Schema::hasColumn('psychological_test_results', 'scoring_version')
                     && Schema::hasColumn('psychological_test_attempts', 'scoring_version')) {
+                    // Muat rincian skor hanya untuk versi penilaian yang didukung aplikasi.
                     $supportedVersions = [
                         PsychologicalTestPracticeScoring::VERSION,
                         PsychologicalTestConfigurableScoring::VERSION,
@@ -50,6 +53,7 @@ class PsychologicalTestResultController extends Controller
                 }
             }
 
+            // Urutkan riwayat dari pengumpulan terbaru dengan paginasi 10 data per halaman.
             $submissions = $history->orderByDesc('submitted_at')->orderByDesc('id')->paginate(10);
         }
 

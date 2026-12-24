@@ -20,11 +20,13 @@ class PsychologicalTestAttemptController extends Controller
     public function store(Request $request, PsychologicalTestAttemptStarter $starter): JsonResponse
     {
         $profile = $request->user()->jobseekerProfile;
+        // Pastikan pengguna sudah memiliki profil pencari kerja sebelum memulai sesi tes.
         abort_if($profile === null, 409, 'Profil pencari kerja belum tersedia.');
 
         $this->ensureSubmissionColumnIsAvailable();
 
         try {
+            // Lanjutkan sesi aktif yang ada atau buat sesi baru beserta snapshot soal.
             $attempt = $starter->resumeOrStart($profile);
         } catch (DomainException $exception) {
             abort(409, $exception->getMessage());
@@ -45,6 +47,7 @@ class PsychologicalTestAttemptController extends Controller
         }
         abort_if($attempt->hasExpired(), 409, 'Waktu pengerjaan tes sudah berakhir.');
 
+        // Muat daftar snapshot soal beserta opsi jawaban yang sudah dipilih peserta.
         $questions = $attempt->questions()
             ->select('id', 'question_text', 'category', 'question_order', 'options')
             ->with('answer:id,psychological_attempt_question_id,selected_option')
@@ -77,6 +80,7 @@ class PsychologicalTestAttemptController extends Controller
             ]);
             abort_if($attempt->hasExpired(), 409, 'Waktu pengerjaan tes sudah berakhir.');
 
+            // Normalisasi pilihan ke huruf kecil lalu simpan secara idempoten dengan upsert.
             $selectedOption = strtolower($validated['selected_option']);
             $question->answer()->upsert(
                 [['selected_option' => $selectedOption]],
@@ -107,6 +111,7 @@ class PsychologicalTestAttemptController extends Controller
             abort_if($submittedAt->greaterThanOrEqualTo($attempt->expiresAt()), 409, 'Waktu pengerjaan tes sudah berakhir.');
 
             $questions = $attempt->questions();
+            // Tolak pengumpulan apabila masih ada soal yang belum memiliki jawaban.
             if (! (clone $questions)->exists() || $questions->whereDoesntHave('answer')->exists()) {
                 throw ValidationException::withMessages(['answers' => 'Lengkapi semua jawaban sebelum menyelesaikan tes.']);
             }
@@ -117,6 +122,7 @@ class PsychologicalTestAttemptController extends Controller
             return $attempt;
         }, 3);
 
+        // Jalankan penilaian otomatis jika versi skor aktif dan skema kolom hasil tersedia.
         if ($submitted->scoring_version !== null
             && DB::connection()->getSchemaBuilder()->hasColumn('psychological_test_results', 'scoring_version')) {
             try {

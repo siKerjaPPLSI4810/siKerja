@@ -16,11 +16,13 @@ class PsychologicalTestAssessment
     public function assess(PsychologicalTestAttempt $attempt): PsychologicalTestResult
     {
         return $attempt->getConnection()->transaction(function () use ($attempt): PsychologicalTestResult {
+            // Kunci baris sesi dalam transaksi agar perhitungan hasil tidak berjalan ganda.
             $attempt = $attempt->newQuery()->lockForUpdate()->findOrFail($attempt->getKey());
             if ($attempt->submitted_at === null) {
                 throw new DomainException('Tes belum dikumpulkan.');
             }
 
+            // Kembalikan hasil tersimpan jika cocok dengan sesi untuk mencegah duplikasi.
             $existing = $attempt->result()->first();
             if ($existing !== null) {
                 if ($existing->jobseeker_profile_id !== $attempt->jobseeker_profile_id
@@ -32,6 +34,7 @@ class PsychologicalTestAssessment
                 return $existing;
             }
 
+            // Pilih mesin perhitungan skor sesuai versi penilaian yang tercatat pada sesi.
             $scores = match ($attempt->scoring_version) {
                 PsychologicalTestPracticeScoring::VERSION => $this->practiceScoring->calculate($attempt) + [
                     'passed_standard' => null,
@@ -40,6 +43,7 @@ class PsychologicalTestAssessment
                 default => throw new DomainException('Versi aturan penilaian sesi belum tersedia.'),
             };
 
+            // Simpan hasil akhir penilaian yang terikat pada profil, paket, dan sesi tes.
             return $attempt->result()->create($scores + [
                 'jobseeker_profile_id' => $attempt->jobseeker_profile_id,
                 'psychological_test_id' => $attempt->psychological_test_id,
