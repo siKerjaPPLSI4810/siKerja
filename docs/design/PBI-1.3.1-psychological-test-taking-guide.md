@@ -24,3 +24,10 @@ Berdasarkan Product Backlog resmi Kelompok C SI4810:
 
 - **Pencari Kerja (`pencari_kerja`):** Hanya dapat melihat dan mengerjakan paket tes psikologi yang berstatus aktif.
 - **Admin Pemerintah (`pemerintah`):** Mengelola paket, soal, status aktif, dan aturan penilaian melalui PBI 3.3.3 (penanggung jawab: Bagaskoro Novian Widayanto). Paket soal tidak di-hardcode pada fitur pencari kerja.
+
+## 4. Komponen Backend Terkait
+
+- `app/Http/Controllers/Jobseeker/PsychologicalTestController.php`
+- `app/Http/Controllers/Jobseeker/PsychologicalTestAttemptController.php`
+- `app/Services/PsychologicalTestAttemptStarter.php`
+- `app/Services/PsychologicalTestConfigurationValidator.php`
