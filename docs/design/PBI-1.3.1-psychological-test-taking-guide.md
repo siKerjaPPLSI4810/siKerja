@@ -11,3 +11,11 @@
 > Sebagai pencari kerja, saya ingin mengerjakan tes psikologi standar pemerintah agar dapat mengikuti tes yang ditetapkan.
 
 Modul ini memfasilitasi pencari kerja untuk membaca instruksi, memulai sesi pengerjaan, menyimpan jawaban per soal, serta mengumpulkan paket tes psikologi yang sedang aktif.
+
+## 2. Kriteria Penerimaan
+
+Berdasarkan Product Backlog resmi Kelompok C SI4810:
+
+1. Soal tampil sesuai konfigurasi paket tes.
+2. Jawaban peserta tersimpan selama proses pengerjaan.
+3. Tes dapat diselesaikan dan dikirim oleh pencari kerja.
