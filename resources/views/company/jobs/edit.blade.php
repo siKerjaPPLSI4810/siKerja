@@ -28,7 +28,7 @@
             </div>
 
             <div class="card-body">
-                <form action="{{ route('company.jobs.update', $job->id) }}" method="POST">
+                <form action="{{ route('company.jobs.update', $job->id) }}" method="POST" novalidate>
                     @csrf
                     @method('PUT')
 
