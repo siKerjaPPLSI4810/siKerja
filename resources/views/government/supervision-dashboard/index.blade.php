@@ -70,7 +70,7 @@
     {{-- Kartu indikator utama (sub-task 3.5.1.2); definisi ada di SupervisionDashboardService --}}
     <div class="row g-3 mb-4">
         @foreach ($indicators as $key => $indicator)
-            <div class="col-sm-6 col-lg-3">
+            <div class="col-6 col-lg-3">
                 <div class="card border-0 shadow-sm h-100" data-indicator="{{ $key }}">
                     <div class="card-body">
                         <p class="text-muted small mb-1">{{ $indicator['label'] }}</p>
@@ -104,6 +104,20 @@
                         <div style="position: relative; height: 260px;">
                             <canvas id="company-verification-chart" role="img" aria-label="Grafik jumlah perusahaan menurut status verifikasi"></canvas>
                         </div>
+                        <dl class="row text-center small mt-3 mb-0">
+                            <div class="col-4" data-verification="pending">
+                                <dt class="fw-normal text-muted">Menunggu</dt>
+                                <dd class="h5 mb-0">{{ number_format($companyVerification['pending'], 0, ',', '.') }}</dd>
+                            </div>
+                            <div class="col-4" data-verification="verified">
+                                <dt class="fw-normal text-muted">Terverifikasi</dt>
+                                <dd class="h5 mb-0">{{ number_format($companyVerification['verified'], 0, ',', '.') }}</dd>
+                            </div>
+                            <div class="col-4" data-verification="rejected">
+                                <dt class="fw-normal text-muted">Ditolak</dt>
+                                <dd class="h5 mb-0">{{ number_format($companyVerification['rejected'], 0, ',', '.') }}</dd>
+                            </div>
+                        </dl>
                     @else
                         <div class="d-flex align-items-center justify-content-center text-muted" style="min-height: 260px;">
                             Belum ada perusahaan terdaftar.
@@ -117,7 +131,8 @@
     {{-- Tabel ringkasan per provinsi (sub-task 3.5.1.4) --}}
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Ringkasan per provinsi</div>
-        <div class="table-responsive">
+        <p class="small text-muted px-3 pt-2 mb-0 d-md-none">Geser tabel ke samping untuk melihat semua kolom.</p>
+        <div class="table-responsive" role="region" aria-label="Tabel ringkasan per provinsi" tabindex="0">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
                     <tr>
@@ -156,6 +171,13 @@
                 return;
             }
 
+            // Warna grafik mengikuti variabel tema di public/css/sikerja-theme.css
+            const themeStyle = getComputedStyle(document.documentElement);
+            const themeColor = (name, fallback) => themeStyle.getPropertyValue(name).trim() || fallback;
+            const navy = themeColor('--sk-navy', '#0f3d5e');
+            const success = themeColor('--sk-success', '#146c43');
+            const warning = themeColor('--sk-warning', '#9a5b13');
+            const danger = themeColor('--sk-danger', '#b42318');
             const monthlyTrend = @json($monthlyTrend);
             const trendCanvas = document.getElementById('monthly-trend-chart');
 
@@ -168,16 +190,16 @@
                             {
                                 label: 'Lowongan diajukan',
                                 data: monthlyTrend.job_postings,
-                                borderColor: '#0d6efd',
-                                backgroundColor: 'rgba(13, 110, 253, 0.15)',
+                                borderColor: navy,
+                                backgroundColor: navy + '26',
                                 cubicInterpolationMode: 'monotone',
                                 fill: true,
                             },
                             {
                                 label: 'Lamaran dikirim',
                                 data: monthlyTrend.job_applications,
-                                borderColor: '#198754',
-                                backgroundColor: 'rgba(25, 135, 84, 0.15)',
+                                borderColor: success,
+                                backgroundColor: success + '26',
                                 cubicInterpolationMode: 'monotone',
                                 fill: true,
                             },
@@ -201,8 +223,8 @@
                         labels: ['Menunggu pemeriksaan', 'Terverifikasi', 'Ditolak'],
                         datasets: [{
                             data: [companyVerification.pending, companyVerification.verified, companyVerification.rejected],
-                            backgroundColor: ['#ffc107', '#198754', '#dc3545'],
-                        }],
+                            backgroundColor: [warning, success, danger],
+                    }],
                     },
                     options: {
                         responsive: true,
