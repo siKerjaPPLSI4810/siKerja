@@ -104,6 +104,20 @@
                         <div style="position: relative; height: 260px;">
                             <canvas id="company-verification-chart" role="img" aria-label="Grafik jumlah perusahaan menurut status verifikasi"></canvas>
                         </div>
+                        <dl class="row text-center small mt-3 mb-0">
+                            <div class="col-4" data-verification="pending">
+                                <dt class="fw-normal text-muted">Menunggu</dt>
+                                <dd class="h5 mb-0">{{ number_format($companyVerification['pending'], 0, ',', '.') }}</dd>
+                            </div>
+                            <div class="col-4" data-verification="verified">
+                                <dt class="fw-normal text-muted">Terverifikasi</dt>
+                                <dd class="h5 mb-0">{{ number_format($companyVerification['verified'], 0, ',', '.') }}</dd>
+                            </div>
+                            <div class="col-4" data-verification="rejected">
+                                <dt class="fw-normal text-muted">Ditolak</dt>
+                                <dd class="h5 mb-0">{{ number_format($companyVerification['rejected'], 0, ',', '.') }}</dd>
+                            </div>
+                        </dl>
                     @else
                         <div class="d-flex align-items-center justify-content-center text-muted" style="min-height: 260px;">
                             Belum ada perusahaan terdaftar.
