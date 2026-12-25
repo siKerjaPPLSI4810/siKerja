@@ -224,6 +224,7 @@
                         datasets: [{
                             data: [companyVerification.pending, companyVerification.verified, companyVerification.rejected],
                             backgroundColor: [warning, success, danger],
+                    }],
                     },
                     options: {
                         responsive: true,
