@@ -115,25 +115,19 @@ class CompanyWorkerController extends Controller
 
         $validated = $request->validate([
             'job_application_id' => ['required', 'integer', 'exists:job_applications,id'],
-            'position' => ['required', 'string', 'min:3', 'max:255'],
             'agreed_salary' => ['required', 'numeric', 'min:1000000', 'max:999999999999.99'],
             'start_date' => ['required', 'date'],
-            'employment_status' => ['required', 'string', Rule::in(array_keys(HiredWorker::STATUS_LABELS))],
-            'contract_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'contract_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ], [
             'job_application_id.required' => 'Silakan pilih kandidat diterima yang akan dicatat sebagai pekerja.',
             'job_application_id.exists' => 'Data lamaran kandidat tidak ditemukan.',
-            'position.required' => 'Posisi pekerjaan wajib diisi.',
-            'position.min' => 'Posisi pekerjaan minimal 3 karakter.',
-            'position.max' => 'Posisi pekerjaan maksimal 255 karakter.',
             'agreed_salary.required' => 'Gaji yang disepakati wajib diisi.',
             'agreed_salary.numeric' => 'Gaji yang disepakati harus berupa angka yang valid.',
             'agreed_salary.min' => 'Gaji yang disepakati minimal Rp 1.000.000.',
             'agreed_salary.max' => 'Nominal gaji yang disepakati melebihi batas maksimum yang diizinkan.',
             'start_date.required' => 'Tanggal mulai bekerja wajib diisi.',
             'start_date.date' => 'Format tanggal mulai bekerja tidak valid.',
-            'employment_status.required' => 'Status kerja wajib dipilih.',
-            'employment_status.in' => 'Status kerja tidak valid.',
+            'contract_file.required' => 'Berkas perjanjian atau kontrak kerja wajib diunggah.',
             'contract_file.mimes' => 'Berkas kontrak kerja hanya boleh berformat PDF, JPG, JPEG, atau PNG.',
             'contract_file.max' => 'Ukuran berkas kontrak maksimal 5MB.',
         ]);
@@ -159,20 +153,18 @@ class CompanyWorkerController extends Controller
                 ->with('error', 'Kandidat dari lamaran ini sudah tercatat pada daftar pekerja perusahaan.');
         }
 
-        // Simpan file kontrak kerja ke storage privat (local) jika diunggah
-        $contractPath = null;
-        if ($request->hasFile('contract_file')) {
-            $contractPath = $request->file('contract_file')->store('worker_contracts', 'local');
-        }
+       // Simpan berkas kontrak kerja ke storage privat (local)
+        $contractPath = $request->file('contract_file')->store('worker_contracts', 'local');
+        $position = $application->jobPosting->title;
 
         HiredWorker::create([
             'company_profile_id' => $profile->id,
             'jobseeker_profile_id' => $application->jobseeker_profile_id,
             'job_application_id' => $application->id,
-            'position' => $validated['position'],
+            'position' => $position,
             'agreed_salary' => $validated['agreed_salary'],
             'start_date' => $validated['start_date'],
-            'employment_status' => $validated['employment_status'],
+            'employment_status' => HiredWorker::STATUS_AKTIF,
             'contract_file' => $contractPath,
         ]);
 
@@ -180,7 +172,7 @@ class CompanyWorkerController extends Controller
 
         return redirect()
             ->route('company.workers.index')
-            ->with('status', "Data pekerja resmi untuk {$workerName} ({$validated['position']}) berhasil dicatat.");
+            ->with('status', "Data pekerja resmi untuk {$workerName} ({$position}) berhasil dicatat.");
     }
 
     /**
