@@ -17,11 +17,11 @@
                     Perusahaan: <strong>{{ $profile->company_name }}</strong> | Catat kandidat yang telah diterima pada proses seleksi sebagai pekerja resmi perusahaan.
                 </div>
             </div>
-            <div class="d-flex gap-2">
-                <a href="{{ route('company.applicants.index', ['status' => 'diterima']) }}" class="btn btn-outline-secondary btn-sm">
+            <div class="d-flex gap-2 flex-shrink-0">
+                <a href="{{ route('company.applicants.index', ['status' => 'diterima']) }}" class="btn btn-outline-secondary btn-sm text-nowrap">
                     Lihat Kandidat Diterima
                 </a>
-                <a href="{{ route('company.salaries.index') }}" class="btn btn-primary btn-sm">
+                <a href="{{ route('company.salaries.index') }}" class="btn btn-primary btn-sm text-nowrap">
                     Lapor Pembayaran Gaji
                 </a>
             </div>
@@ -114,7 +114,7 @@
                                         data-position="{{ $app->jobPosting->title }}"
                                         data-salary="{{ (int) ($app->offered_salary ?? $app->jobPosting->salary_around ?? 0) }}"
                                         @selected((string) old('job_application_id') === (string) $app->id)>
-                                    {{ $app->jobseeker->user?->name ?? 'Pelamar' }} — {{ $app->jobPosting->title }}
+                                    {{ $app->jobseeker->user?->name ?? 'Pelamar' }}
                                 </option>
                             @endforeach
                         </select>
@@ -129,8 +129,9 @@
                             id="position"
                             name="position"
                             value="{{ old('position') }}"
-                            class="form-control @error('position') is-invalid @enderror"
+                            class="form-control bg-light @error('position') is-invalid @enderror"
                             placeholder="Otomatis terisi dari lowongan kandidat"
+                            readonly
                             required>
                         @error('position')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -138,6 +139,7 @@
                     </div>
                 </div>
 
+                {{-- Input gaji disepakati, tanggal mulai kerja, dan unggah berkas kontrak kerja wajib --}}
                 <div class="row">
                     <div class="col-md-4 mb-3">
                         <label for="salary_display" class="form-label">Gaji yang Disepakati (Rp) <span class="text-danger">*</span></label>
@@ -171,38 +173,24 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label for="employment_status" class="form-label">Status Kerja <span class="text-danger">*</span></label>
-                        @php $selectedStatus = old('employment_status', 'aktif'); @endphp
-                        <select id="employment_status" name="employment_status" class="form-select @error('employment_status') is-invalid @enderror" required>
-                            @foreach ($statusLabels as $value => $label)
-                                <option value="{{ $value }}" @selected($selectedStatus === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        @error('employment_status')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                {{-- Input unggah berkas kontrak kerja (disimpan ke storage privat) --}}
-                <div class="row align-items-end">
-                    <div class="col-md-8 mb-3 mb-md-0">
-                        <label for="contract_file" class="form-label">Berkas Perjanjian / Kontrak Kerja (Opsional)</label>
+                        <label for="contract_file" class="form-label">Berkas Perjanjian / Kontrak Kerja <span class="text-danger">*</span></label>
                         <input type="file"
                             id="contract_file"
                             name="contract_file"
                             accept=".pdf,.jpg,.jpeg,.png"
-                            class="form-control @error('contract_file') is-invalid @enderror">
-                        <div class="form-text small">Format: PDF, JPG, PNG (Maks. 5MB).</div>
+                            class="form-control @error('contract_file') is-invalid @enderror"
+                            required>
                         @error('contract_file')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text small">Format: PDF, JPG, PNG (Maks. 5MB).</div>
                     </div>
-                    <div class="col-md-4 text-md-end">
-                        <button type="submit" class="btn btn-primary w-100 w-md-auto">
-                            Simpan Data Pekerja
-                        </button>
-                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end">
+                    <button type="submit" class="btn btn-primary">
+                        Simpan Data Pekerja
+                    </button>
                 </div>
             </form>
         @endif
