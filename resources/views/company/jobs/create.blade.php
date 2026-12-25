@@ -1,5 +1,5 @@
 
-{{-- PBI 2.2.1: Formulir Membuat dan Mengajukan Lowongan Kerja Baru        --}}
+{{-- PBI 2.2.1: Formulir Membuat dan Mengajukan Lowongan Kerja Baru--}}
 @extends('company.layouts.app')
 
 @section('title', 'Buat & Ajukan Lowongan Kerja - SIkERJA')
@@ -20,7 +20,7 @@
             </div>
 
             <div class="card-body">
-                <form action="{{ route('company.jobs.store') }}" method="POST">
+                <form action="{{ route('company.jobs.store') }}" method="POST" novalidate>
                     @csrf
 
                     {{-- Informasi Utama Posisi, Bidang, dan Tipe Pekerjaan --}}
