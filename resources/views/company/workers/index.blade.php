@@ -114,7 +114,7 @@
                                         data-position="{{ $app->jobPosting->title }}"
                                         data-salary="{{ (int) ($app->offered_salary ?? $app->jobPosting->salary_around ?? 0) }}"
                                         @selected((string) old('job_application_id') === (string) $app->id)>
-                                    {{ $app->jobseeker->user?->name ?? 'Pelamar' }} — {{ $app->jobPosting->title }} (Penawaran: Rp {{ number_format((float) $app->offered_salary, 0, ',', '.') }})
+                                    {{ $app->jobseeker->user?->name ?? 'Pelamar' }} — {{ $app->jobPosting->title }}
                                 </option>
                             @endforeach
                         </select>
@@ -226,7 +226,7 @@
                         <th>Mulai Kerja</th>
                         <th>Status Kerja</th>
                         <th>Kontrak &amp; Laporan Gaji</th>
-                        <th class="text-end" style="min-width: 190px;">Perbarui Status</th>
+                        <th class="text-end" style="min-width: 225px;">Perbarui Status</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -280,7 +280,7 @@
                                     class="d-flex gap-1 justify-content-end" onsubmit="return confirm('Yakin ingin memperbarui status ketenagakerjaan pekerja ini?');">
                                     @csrf
                                     @method('PATCH')
-                                    <select name="employment_status" class="form-select form-select-sm" style="max-width: 135px;">
+                                    <select name="employment_status" class="form-select form-select-sm" style="min-width: 155px; width: auto;">
                                         @foreach ($statusLabels as $value => $label)
                                             <option value="{{ $value }}" @selected($worker->employment_status === $value)>{{ $label }}</option>
                                         @endforeach
