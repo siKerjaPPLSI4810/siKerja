@@ -73,7 +73,7 @@
                 Belum ada data pekerja resmi. Silakan catat pekerja terlebih dahulu di halaman <a href="{{ route('company.workers.index') }}">Data Pekerja</a> sebelum melaporkan pembayaran gaji.
             </div>
         @else
-            <form action="{{ route('company.salaries.store') }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('company.salaries.store') }}" method="POST" enctype="multipart/form-data" novalidate>
                 @csrf
                 <div class="row">
                     <div class="col-md-6 mb-3">
