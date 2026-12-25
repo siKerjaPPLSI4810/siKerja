@@ -70,7 +70,7 @@
     {{-- Kartu indikator utama (sub-task 3.5.1.2); definisi ada di SupervisionDashboardService --}}
     <div class="row g-3 mb-4">
         @foreach ($indicators as $key => $indicator)
-            <div class="col-sm-6 col-lg-3">
+            <div class="col-6 col-lg-3">
                 <div class="card border-0 shadow-sm h-100" data-indicator="{{ $key }}">
                     <div class="card-body">
                         <p class="text-muted small mb-1">{{ $indicator['label'] }}</p>
@@ -131,7 +131,8 @@
     {{-- Tabel ringkasan per provinsi (sub-task 3.5.1.4) --}}
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Ringkasan per provinsi</div>
-        <div class="table-responsive">
+        <p class="small text-muted px-3 pt-2 mb-0 d-md-none">Geser tabel ke samping untuk melihat semua kolom.</p>
+        <div class="table-responsive" role="region" aria-label="Tabel ringkasan per provinsi" tabindex="0">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
                     <tr>
