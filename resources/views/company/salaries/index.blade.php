@@ -84,7 +84,7 @@
                                 <option value="{{ $w->id }}"
                                         data-salary="{{ (int) $w->agreed_salary }}"
                                         @selected((string) old('hired_worker_id') === (string) $w->id)>
-                                    {{ $w->jobseeker->user?->name ?? 'Pekerja' }} — {{ $w->position }} ({{ $w->status_label }} | Gaji Kesepakatan: Rp {{ number_format((float) $w->agreed_salary, 0, ',', '.') }})
+                                    {{ $w->jobseeker->user?->name ?? 'Pekerja' }} ({{ $w->status_label }})
                                 </option>
                             @endforeach
                         </select>
@@ -190,7 +190,7 @@
         <h6 class="mb-0">Riwayat Laporan Pembayaran Gaji</h6>
         {{-- Form filter riwayat berdasarkan pekerja, bulan, dan tahun --}}
         <form action="{{ route('company.salaries.index') }}" method="GET" class="d-flex flex-wrap gap-2">
-            <select name="worker_id" class="form-select form-select-sm" style="width: auto;">
+            <select name="worker_id" class="form-select form-select-sm" style="min-width: 165px; width: auto;">
                 <option value="">Semua Pekerja</option>
                 @foreach ($workers as $w)
                     <option value="{{ $w->id }}" @selected((string) $workerFilter === (string) $w->id)>
@@ -198,7 +198,7 @@
                     </option>
                 @endforeach
             </select>
-            <select name="period_month" class="form-select form-select-sm" style="width: auto;">
+            <select name="period_month" class="form-select form-select-sm" style="min-width: 145px; width: auto;">
                 <option value="">Semua Bulan</option>
                 @foreach ($monthNames as $num => $name)
                     <option value="{{ $num }}" @selected((string) $monthFilter === (string) $num)>{{ $name }}</option>
