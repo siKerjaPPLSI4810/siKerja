@@ -156,6 +156,13 @@
                 return;
             }
 
+            // Warna grafik mengikuti variabel tema di public/css/sikerja-theme.css
+            const themeStyle = getComputedStyle(document.documentElement);
+            const themeColor = (name, fallback) => themeStyle.getPropertyValue(name).trim() || fallback;
+            const navy = themeColor('--sk-navy', '#0f3d5e');
+            const success = themeColor('--sk-success', '#146c43');
+            const warning = themeColor('--sk-warning', '#9a5b13');
+            const danger = themeColor('--sk-danger', '#b42318');
             const monthlyTrend = @json($monthlyTrend);
             const trendCanvas = document.getElementById('monthly-trend-chart');
 
@@ -168,16 +175,16 @@
                             {
                                 label: 'Lowongan diajukan',
                                 data: monthlyTrend.job_postings,
-                                borderColor: '#0d6efd',
-                                backgroundColor: 'rgba(13, 110, 253, 0.15)',
+                                borderColor: navy,
+                                backgroundColor: navy + '26',
                                 cubicInterpolationMode: 'monotone',
                                 fill: true,
                             },
                             {
                                 label: 'Lamaran dikirim',
                                 data: monthlyTrend.job_applications,
-                                borderColor: '#198754',
-                                backgroundColor: 'rgba(25, 135, 84, 0.15)',
+                                borderColor: success,
+                                backgroundColor: success + '26',
                                 cubicInterpolationMode: 'monotone',
                                 fill: true,
                             },
@@ -201,8 +208,7 @@
                         labels: ['Menunggu pemeriksaan', 'Terverifikasi', 'Ditolak'],
                         datasets: [{
                             data: [companyVerification.pending, companyVerification.verified, companyVerification.rejected],
-                            backgroundColor: ['#ffc107', '#198754', '#dc3545'],
-                        }],
+                            backgroundColor: [warning, success, danger],
                     },
                     options: {
                         responsive: true,
