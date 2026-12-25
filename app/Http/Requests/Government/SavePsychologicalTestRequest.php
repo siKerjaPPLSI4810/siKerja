@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Government;
 
 use App\Services\PsychologicalTestConfigurableScoring;
+use App\Services\PsychologicalTestPolicyService;
 use App\Services\PsychologicalTestPracticeScoring;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,10 +32,32 @@ class SavePsychologicalTestRequest extends FormRequest
             $passingScore = null;
         }
 
+        $nullableInt = function (string $field): mixed {
+            $val = $this->input($field);
+            if ($val === null || (is_string($val) && trim($val) === '')) {
+                return null;
+            }
+
+            return $val;
+        };
+
+        $cooldown = $nullableInt('cooldown_days');
+        if ($cooldown === '0' || $cooldown === 0) {
+            $cooldown = null;
+        }
+
         $this->merge([
             'scoring_version' => $scoringVersion,
             'is_active' => $this->boolean('is_active'),
             'scoring_passing_score' => $passingScore,
+            'max_attempts' => $nullableInt('max_attempts'),
+            'cooldown_days' => $cooldown,
+            'recognized_score_policy' => filled($this->input('recognized_score_policy'))
+                ? trim((string) $this->input('recognized_score_policy'))
+                : PsychologicalTestPolicyService::SCORE_POLICY_LATEST,
+            'min_questions_per_package' => $nullableInt('min_questions_per_package'),
+            'max_questions_per_package' => $nullableInt('max_questions_per_package'),
+            'min_questions_per_category' => $nullableInt('min_questions_per_category'),
         ]);
     }
 
@@ -61,6 +84,18 @@ class SavePsychologicalTestRequest extends FormRequest
                 'integer',
                 ...($isConfigurable ? ['gte:scoring_scale_min', 'lte:scoring_scale_max'] : []),
             ],
+            'max_attempts' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'cooldown_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'recognized_score_policy' => ['required', 'string', Rule::in(array_keys(PsychologicalTestPolicyService::SCORE_POLICIES))],
+            'min_questions_per_package' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'max_questions_per_package' => [
+                'nullable',
+                'integer',
+                'min:1',
+                'max:500',
+                ...(filled($this->input('min_questions_per_package')) ? ['gte:min_questions_per_package'] : []),
+            ],
+            'min_questions_per_category' => ['nullable', 'integer', 'min:1', 'max:200'],
         ];
     }
 
@@ -83,6 +118,15 @@ class SavePsychologicalTestRequest extends FormRequest
             'scoring_scale_max.gt' => 'Skala skor maksimum harus lebih besar dari skala minimum.',
             'scoring_passing_score.gte' => 'Ambang skor standar tidak boleh lebih kecil dari skala minimum.',
             'scoring_passing_score.lte' => 'Ambang skor standar tidak boleh melebihi skala maksimum.',
+            'max_attempts.integer' => 'Batas percobaan harus berupa bilangan bulat.',
+            'max_attempts.min' => 'Batas percobaan minimal 1 kali.',
+            'max_attempts.max' => 'Batas percobaan maksimal 100 kali.',
+            'cooldown_days.integer' => 'Masa tunggu (cooldown) harus berupa bilangan bulat dalam hari.',
+            'cooldown_days.max' => 'Masa tunggu maksimal 365 hari.',
+            'recognized_score_policy.in' => 'Kebijakan skor yang diakui tidak valid.',
+            'min_questions_per_package.min' => 'Minimal soal per paket paling sedikit 1.',
+            'max_questions_per_package.gte' => 'Batas maksimal soal per paket harus sama atau lebih besar dari batas minimal.',
+            'min_questions_per_category.min' => 'Minimal soal per kategori paling sedikit 1.',
         ];
     }
 }

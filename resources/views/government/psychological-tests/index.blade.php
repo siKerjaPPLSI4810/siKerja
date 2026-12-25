@@ -100,7 +100,15 @@
                                     <span class="badge bg-primary mt-1">Paket Aktif Utama</span>
                                 @endif
                             </td>
-                            <td class="text-nowrap">{{ $test->duration_minutes }} menit</td>
+                            <td class="text-nowrap">
+                                <div>{{ $test->duration_minutes }} menit</div>
+                                <div class="text-muted">
+                                    {{ $test->max_attempts ? 'Maks '.$test->max_attempts.'x' : 'Bebas' }}
+                                    @if ($test->cooldown_days)
+                                        &middot; jeda {{ $test->cooldown_days }} hr
+                                    @endif
+                                </div>
+                            </td>
                             <td>
                                 @if ($test->scoring_version === \App\Services\PsychologicalTestConfigurableScoring::VERSION)
                                     @php

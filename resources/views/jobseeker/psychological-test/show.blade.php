@@ -79,14 +79,33 @@
                         @endif
 
                         <dl class="row g-3 mb-4">
-                            <div class="col-6">
+                            <div class="col-6 col-sm-3">
                                 <dt class="small text-body-secondary">Jumlah soal</dt>
                                 <dd class="fs-5 mb-0">{{ $test->question_count }} soal</dd>
                             </div>
-                            <div class="col-6">
+                            <div class="col-6 col-sm-3">
                                 <dt class="small text-body-secondary">Durasi</dt>
                                 <dd class="fs-5 mb-0">{{ $test->duration_minutes }} menit</dd>
                             </div>
+                            @if (($attemptPolicy ?? null) !== null)
+                                <div class="col-6 col-sm-3">
+                                    <dt class="small text-body-secondary">Batas percobaan</dt>
+                                    <dd class="mb-0 fw-semibold">
+                                        @if ($attemptPolicy['max_attempts'] !== null)
+                                            {{ $attemptPolicy['completed_attempts'] }} / {{ $attemptPolicy['max_attempts'] }} kali
+                                        @else
+                                            Tidak dibatasi
+                                        @endif
+                                    </dd>
+                                </div>
+                                <div class="col-6 col-sm-3">
+                                    <dt class="small text-body-secondary">Skor diakui</dt>
+                                    <dd class="mb-0 fw-semibold">{{ $attemptPolicy['recognized_score_policy_label'] }}</dd>
+                                    @if ($attemptPolicy['cooldown_days'] !== null)
+                                        <div class="small text-body-secondary">Jeda {{ $attemptPolicy['cooldown_days'] }} hari</div>
+                                    @endif
+                                </div>
+                            @endif
                         </dl>
 
                         @if ((int) $test->question_count === 0)
@@ -107,20 +126,26 @@
                                 </div>
                             @endif
 
-                            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-                                <button type="button" class="btn btn-primary" disabled
-                                        data-test-start="{{ route('jobseeker.psychological.attempts.store') }}">
-                                    Mulai Tes
-                                </button>
-                                @if (($activeAttempt ?? null) !== null)
-                                    <a href="{{ route('jobseeker.psychological.test', ['attempt' => $activeAttempt->id]) }}"
-                                       class="btn btn-outline-primary">
-                                        Buka Sesi Aktif
-                                    </a>
-                                @endif
-                            </div>
-                            <p id="test-start-status" class="mt-2 mb-0 small text-danger" role="status"></p>
-                            <noscript><p class="mt-2 mb-0">Aktifkan JavaScript untuk memulai tes.</p></noscript>
+                            @if (($attemptPolicy ?? null) !== null && ! $attemptPolicy['allowed'] && ($activeAttempt ?? null) === null)
+                                <div class="alert alert-warning mt-3 mb-0 small" role="status">
+                                    {{ $attemptPolicy['reason'] }}
+                                </div>
+                            @else
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                                    <button type="button" class="btn btn-primary" disabled
+                                            data-test-start="{{ route('jobseeker.psychological.attempts.store') }}">
+                                        Mulai Tes
+                                    </button>
+                                    @if (($activeAttempt ?? null) !== null)
+                                        <a href="{{ route('jobseeker.psychological.test', ['attempt' => $activeAttempt->id]) }}"
+                                           class="btn btn-outline-primary">
+                                            Buka Sesi Aktif
+                                        </a>
+                                    @endif
+                                </div>
+                                <p id="test-start-status" class="mt-2 mb-0 small text-danger" role="status"></p>
+                                <noscript><p class="mt-2 mb-0">Aktifkan JavaScript untuk memulai tes.</p></noscript>
+                            @endif
                         @endif
                     </div>
                 </section>

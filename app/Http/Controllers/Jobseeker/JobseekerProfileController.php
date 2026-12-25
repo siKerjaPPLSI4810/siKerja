@@ -11,8 +11,7 @@ use App\Models\JobseekerSkill;
 use App\Models\PsychologicalTest;
 use App\Models\PsychologicalTestAttempt;
 use App\Services\NikVerificationService;
-use App\Services\PsychologicalTestConfigurableScoring;
-use App\Services\PsychologicalTestPracticeScoring;
+use App\Services\PsychologicalTestPolicyService;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,33 +61,15 @@ class JobseekerProfileController extends Controller
                 ->get()
                 ->first(fn (PsychologicalTestAttempt $attempt): bool => ! $attempt->hasExpired());
 
-            $latestQuery = PsychologicalTestAttempt::whereBelongsTo($profile)
-                ->whereNotNull('submitted_at')
-                ->select('id', 'psychological_test_id', 'test_title', 'submitted_at');
+            $latestPsychSubmission = (new PsychologicalTestPolicyService)->recognizedSubmissionForProfile($profile);
 
-            if (Schema::hasColumn('psychological_test_attempts', 'scoring_version')
-                && Schema::hasColumn('psychological_test_results', 'psychological_test_attempt_id')
-                && Schema::hasColumn('psychological_test_results', 'scoring_version')) {
-                $supportedVersions = [
-                    PsychologicalTestPracticeScoring::VERSION,
-                    PsychologicalTestConfigurableScoring::VERSION,
-                ];
-                $latestColumns = ['psychological_test_attempt_id', 'psychological_test_id', 'total_score', 'category_scores', 'scoring_version', 'passed_standard'];
-                if (Schema::hasColumn('psychological_test_results', 'scoring_snapshot')) {
-                    $latestColumns[] = 'scoring_snapshot';
-                }
-                $latestQuery->addSelect('scoring_version')->with([
-                    'result' => fn (HasOne $result) => $result
-                        ->where('jobseeker_profile_id', $profile->id)
-                        ->whereIn('scoring_version', $supportedVersions)
-                        ->select($latestColumns),
-                ]);
+            if ($latestPsychSubmission === null) {
+                $latestPsychSubmission = PsychologicalTestAttempt::whereBelongsTo($profile)
+                    ->whereNotNull('submitted_at')
+                    ->orderByDesc('submitted_at')
+                    ->orderByDesc('id')
+                    ->first(['id', 'psychological_test_id', 'test_title', 'submitted_at']);
             }
-
-            $latestPsychSubmission = $latestQuery
-                ->orderByDesc('submitted_at')
-                ->orderByDesc('id')
-                ->first();
         }
 
         return view('jobseeker.profile.index', [
