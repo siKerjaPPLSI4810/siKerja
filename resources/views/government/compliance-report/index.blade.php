@@ -84,10 +84,10 @@
         {{-- Ringkasan evaluasi (sub-task 3.5.2.4) --}}
     @php
         $summaryCards = [
-            ['key' => 'total', 'label' => 'Perusahaan dievaluasi', 'class' => 'text-body'],
-            ['key' => 'no_findings', 'label' => 'Tanpa temuan', 'class' => 'text-success'],
-            ['key' => 'needs_review', 'label' => 'Perlu ditinjau', 'class' => 'text-warning'],
-            ['key' => 'priority_review', 'label' => 'Prioritas tinjauan', 'class' => 'text-danger'],
+            ['key' => 'total', 'label' => 'Perusahaan dievaluasi', 'color' => 'var(--sk-ink)'],
+            ['key' => 'no_findings', 'label' => 'Tanpa temuan', 'color' => 'var(--sk-success)'],
+            ['key' => 'needs_review', 'label' => 'Perlu ditinjau', 'color' => 'var(--sk-warning)'],
+            ['key' => 'priority_review', 'label' => 'Prioritas tinjauan', 'color' => 'var(--sk-danger)'],
         ];
     @endphp
     <p class="text-muted mb-2">Periode laporan: <strong class="text-body">{{ $period['label'] }}</strong></p>
@@ -97,7 +97,7 @@
                 <div class="card border-0 shadow-sm h-100" data-summary="{{ $card['key'] }}">
                     <div class="card-body">
                         <p class="text-muted small mb-1">{{ $card['label'] }}</p>
-                        <p class="h3 mb-0 {{ $card['class'] }}" data-summary-value>{{ number_format($summary[$card['key']], 0, ',', '.') }}</p>
+                        <p class="h3 mb-0" style="color: {{ $card['color'] }}" data-summary-value>{{ number_format($summary[$card['key']], 0, ',', '.') }}</p>
                     </div>
                 </div>
             </div>
