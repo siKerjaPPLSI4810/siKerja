@@ -93,7 +93,7 @@
     <p class="text-muted mb-2">Periode laporan: <strong class="text-body">{{ $period['label'] }}</strong></p>
     <div class="row g-3 mb-4">
         @foreach ($summaryCards as $card)
-            <div class="col-sm-6 col-lg-3">
+            <div class="col-6 col-lg-3">
                 <div class="card border-0 shadow-sm h-100" data-summary="{{ $card['key'] }}">
                     <div class="card-body">
                         <p class="text-muted small mb-1">{{ $card['label'] }}</p>
@@ -112,7 +112,8 @@
     @endphp
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-white fw-semibold">Laporan per perusahaan</div>
-        <div class="table-responsive">
+        <p class="small text-muted px-3 pt-2 mb-0 d-md-none">Geser tabel ke samping untuk melihat semua kolom.</p>
+        <div class="table-responsive" role="region" aria-label="Tabel laporan per perusahaan" tabindex="0">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
                     <tr>
