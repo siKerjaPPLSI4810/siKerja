@@ -160,16 +160,17 @@
                     </div>
 
                     <div class="col-md-4 mb-3">
-                        <label for="payment_proof_file" class="form-label">Bukti Slip / Transfer Gaji (Opsional)</label>
+                        <label for="payment_proof_file" class="form-label">Bukti Slip / Transfer Gaji <span class="text-danger">*</span></label>
                         <input type="file"
                             id="payment_proof_file"
                             name="payment_proof_file"
                             accept=".pdf,.jpg,.jpeg,.png"
-                            class="form-control @error('payment_proof_file') is-invalid @enderror">
-                        <div class="form-text small">PDF, JPG, PNG (Maks. 5MB).</div>
+                            class="form-control @error('payment_proof_file') is-invalid @enderror"
+                            required>
                         @error('payment_proof_file')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text small">PDF, JPG, PNG (Maks. 5MB).</div>
                     </div>
                 </div>
 
