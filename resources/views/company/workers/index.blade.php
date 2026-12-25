@@ -102,7 +102,7 @@
                 Saat ini belum ada kandidat baru berstatus <strong>Diterima</strong> yang menunggu pencatatan. Anda dapat menetapkan penerimaan kandidat terlebih dahulu di menu <a href="{{ route('company.applicants.index') }}">Pelamar &amp; Seleksi</a>.
             </div>
         @else
-            <form action="{{ route('company.workers.store') }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('company.workers.store') }}" method="POST" enctype="multipart/form-data" novalidate>
                 @csrf
                 <div class="row">
                     <div class="col-md-6 mb-3">
