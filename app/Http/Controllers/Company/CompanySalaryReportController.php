@@ -246,7 +246,7 @@ class CompanySalaryReportController extends Controller
             'period_year' => ['required', 'integer', 'min:2020', 'max:2035'],
             'reported_amount' => ['required', 'numeric', 'min:1', 'max:999999999999.99'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
-            'payment_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'payment_proof_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ], $this->salaryReportValidationMessages());
     }
 
@@ -268,6 +268,7 @@ class CompanySalaryReportController extends Controller
             'payment_date.required' => 'Tanggal pembayaran gaji wajib diisi.',
             'payment_date.date' => 'Format tanggal pembayaran tidak valid.',
             'payment_date.before_or_equal' => 'Tanggal pembayaran tidak boleh melebihi hari ini.',
+            'payment_proof_file.required' => 'Bukti slip atau transfer gaji wajib diunggah.',
             'payment_proof_file.mimes' => 'Bukti pembayaran hanya boleh berformat PDF, JPG, JPEG, atau PNG.',
             'payment_proof_file.max' => 'Ukuran berkas bukti pembayaran maksimal 5MB.',
         ];
