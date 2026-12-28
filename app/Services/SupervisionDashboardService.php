@@ -9,6 +9,7 @@ use App\Models\JobseekerProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,6 +39,15 @@ class SupervisionDashboardService
     public const OPEN_COMPLAINT_STATUSES = ['masuk', 'diverifikasi', 'mediasi', 'tindak_lanjut'];
 
     public const TREND_MONTHS = 6;
+
+    private const INDICATOR_LABELS = [
+        'jobseekers' => ['label' => 'Pencari kerja terdaftar', 'note_label' => 'NIK terverifikasi'],
+        'active_jobs' => ['label' => 'Lowongan aktif', 'note_label' => 'menunggu persetujuan'],
+        'verified_companies' => ['label' => 'Perusahaan terverifikasi', 'note_label' => 'perusahaan terdaftar'],
+        'complaints' => ['label' => 'Pengaduan belum selesai', 'note_label' => 'total pengaduan'],
+    ];
+
+    private const COUNT_TOTAL = 'COUNT(*) as total';
 
     /**
      * Menyamakan bentuk filter dari request (nilai kosong dianggap tidak difilter).
@@ -92,32 +102,25 @@ class SupervisionDashboardService
         $companies = $this->companyQuery($filters);
         $complaints = $this->complaintQuery($filters);
 
-        return [
-            'jobseekers' => [
-                'label' => 'Pencari kerja terdaftar',
-                'value' => (clone $jobseekers)->count(),
-                'note_value' => (clone $jobseekers)->where('nik_verified', true)->count(),
-                'note_label' => 'NIK terverifikasi',
-            ],
+        // Setiap indikator berisi [nilai utama, angka keterangan].
+        $counts = [
+            'jobseekers' => [(clone $jobseekers)->count(), (clone $jobseekers)->where('nik_verified', true)->count()],
             'active_jobs' => [
-                'label' => 'Lowongan aktif',
-                'value' => (clone $jobs)->where('job_postings.status', self::ACTIVE_JOB_STATUS)->count(),
-                'note_value' => (clone $jobs)->where('job_postings.status', self::PENDING_JOB_STATUS)->count(),
-                'note_label' => 'menunggu persetujuan',
+                (clone $jobs)->where('job_postings.status', self::ACTIVE_JOB_STATUS)->count(),
+                (clone $jobs)->where('job_postings.status', self::PENDING_JOB_STATUS)->count(),
             ],
             'verified_companies' => [
-                'label' => 'Perusahaan terverifikasi',
-                'value' => (clone $companies)->where('verification_status', self::VERIFIED_COMPANY_STATUS)->count(),
-                'note_value' => (clone $companies)->count(),
-                'note_label' => 'perusahaan terdaftar',
+                (clone $companies)->where('verification_status', self::VERIFIED_COMPANY_STATUS)->count(),
+                (clone $companies)->count(),
             ],
             'complaints' => [
-                'label' => 'Pengaduan belum selesai',
-                'value' => (clone $complaints)->whereIn('worker_complaints.status', self::OPEN_COMPLAINT_STATUSES)->count(),
-                'note_value' => (clone $complaints)->count(),
-                'note_label' => 'total pengaduan',
+                (clone $complaints)->whereIn('worker_complaints.status', self::OPEN_COMPLAINT_STATUSES)->count(),
+                (clone $complaints)->count(),
             ],
         ];
+
+        return collect(self::INDICATOR_LABELS)
+            ->map(fn (array $labels, string $key): array => $labels + array_combine(['value', 'note_value'], $counts[$key]))->all();
     }
 
     /**
@@ -187,7 +190,7 @@ class SupervisionDashboardService
     public function companyVerificationBreakdown(array $filters = []): array
     {
         $counts = $this->companyQuery($this->normalizeFilters($filters))
-            ->select('verification_status', DB::raw('COUNT(*) as total'))
+            ->select('verification_status', DB::raw(self::COUNT_TOTAL))
             ->groupBy('verification_status')
             ->pluck('total', 'verification_status');
 
@@ -208,46 +211,39 @@ class SupervisionDashboardService
     public function provinceSummary(array $filters = []): array
     {
         $filters = $this->normalizeFilters($filters);
+        $activeJobs = $this->jobPostingQuery($filters)->where('job_postings.status', self::ACTIVE_JOB_STATUS);
+        $verifiedCompanies = $this->companyQuery($filters)->where('verification_status', self::VERIFIED_COMPANY_STATUS);
+        $openComplaints = $this->complaintQuery($filters)->whereIn('worker_complaints.status', self::OPEN_COMPLAINT_STATUSES);
 
-        $jobseekers = $this->jobseekerQuery($filters)
-            ->select('province', DB::raw('COUNT(*) as total'))
-            ->groupBy('province')
-            ->pluck('total', 'province');
+        $counts = collect([
+            'jobseekers' => $this->countByProvince($this->jobseekerQuery($filters), 'province'),
+            'active_jobs' => $this->countByProvince($activeJobs, 'company_profiles.province'),
+            'verified_companies' => $this->countByProvince($verifiedCompanies, 'province'),
+            'open_complaints' => $this->countByProvince($openComplaints, 'company_profiles.province'),
+        ]);
 
-        $activeJobs = $this->jobPostingQuery($filters)
-            ->where('job_postings.status', self::ACTIVE_JOB_STATUS)
-            ->select('company_profiles.province', DB::raw('COUNT(*) as total'))
-            ->groupBy('company_profiles.province')
-            ->pluck('total', 'province');
-
-        $verifiedCompanies = $this->companyQuery($filters)
-            ->where('verification_status', self::VERIFIED_COMPANY_STATUS)
-            ->select('province', DB::raw('COUNT(*) as total'))
-            ->groupBy('province')
-            ->pluck('total', 'province');
-
-        $openComplaints = $this->complaintQuery($filters)
-            ->whereIn('worker_complaints.status', self::OPEN_COMPLAINT_STATUSES)
-            ->select('company_profiles.province', DB::raw('COUNT(*) as total'))
-            ->groupBy('company_profiles.province')
-            ->pluck('total', 'province');
-
-        $provinces = collect([$jobseekers, $activeJobs, $verifiedCompanies, $openComplaints])
-            ->flatMap(fn ($counts) => $counts->keys())
+        return $counts
+            ->flatMap(fn (Collection $totals) => $totals->keys())
             ->unique()
-            ->values();
-
-        return $provinces
             ->map(fn ($province): array => [
                 'province' => filled($province) ? (string) $province : 'Tidak diketahui',
-                'jobseekers' => (int) $jobseekers->get($province, 0),
-                'active_jobs' => (int) $activeJobs->get($province, 0),
-                'verified_companies' => (int) $verifiedCompanies->get($province, 0),
-                'open_complaints' => (int) $openComplaints->get($province, 0),
-            ])
+            ] + $counts->map(fn (Collection $totals): int => (int) $totals->get($province, 0))->all())
             ->sortByDesc('jobseekers')
             ->values()
             ->all();
+    }
+
+    /**
+     * Menghitung jumlah baris per provinsi.
+     *
+     * @return Collection<string, int>
+     */
+    private function countByProvince(Builder|QueryBuilder $query, string $column): Collection
+    {
+        return $query
+            ->select($column, DB::raw(self::COUNT_TOTAL))
+            ->groupBy($column)
+            ->pluck('total', 'province');
     }
 
     /**

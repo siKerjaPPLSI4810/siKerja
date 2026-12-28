@@ -22,9 +22,7 @@ class ComplianceReportController extends Controller
         ComplianceReportService $service,
         ComplianceEvaluationService $evaluator
     ): Response {
-        $period = $request->period();
-        $filters = $request->filters();
-        $report = $service->report($period['month'], $period['year'], $filters['province'], $filters['result']);
+        $report = $service->report($request->period(), $request->filters());
 
         return response()
             ->view('government.compliance-report.index', [

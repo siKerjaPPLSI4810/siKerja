@@ -29,29 +29,24 @@ class ComplianceReportService
 
     /**
      * Laporan lengkap satu periode: daftar perusahaan beserta evaluasinya dan ringkasan jumlah per hasil.
-     *
-     * @return array{period: array{month: int, year: int, label: string}, summary: array<string, int>, companies: list<array<string, mixed>>, generated_at: string}
-         /**
-     * Laporan lengkap satu periode: daftar perusahaan beserta evaluasinya dan ringkasan jumlah per hasil.
      * Sub-task 3.5.2.5: filter provinsi mempersempit perusahaan yang dievaluasi, sedangkan filter hasil
      * evaluasi hanya mempersempit daftar perusahaan (ringkasan tetap menghitung semua hasil).
      *
+     * @param  array{month: int, year: int}  $period
+     * @param  array{province: ?string, result: ?string}  $filters
      * @return array{period: array{month: int, year: int, label: string}, filters: array{province: ?string, result: ?string}, summary: array<string, int>, companies: list<array<string, mixed>>, generated_at: string}
      */
-    public function report(int $month, int $year, ?string $province = null, ?string $result = null): array
+    public function report(array $period, array $filters): array
     {
+        ['month' => $month, 'year' => $year] = $period;
+        ['province' => $province, 'result' => $result] = $filters;
         $companies = $this->companies($month, $year, $province);
 
         return [
-            'period' => [
-                'month' => $month,
-                'year' => $year,
+            'period' => $period + [
                 'label' => Carbon::create($year, $month, 1)->locale('id')->translatedFormat('F Y'),
             ],
-            'filters' => [
-                'province' => $province,
-                'result' => $result,
-            ],
+            'filters' => $filters,
             'summary' => $this->summarize($companies),
             'companies' => $result === null
                 ? $companies
@@ -75,6 +70,7 @@ class ComplianceReportService
             ->pluck('province')
             ->all();
     }
+
     /**
      * Data dan hasil evaluasi setiap perusahaan terdaftar untuk satu periode.
      *
@@ -82,72 +78,17 @@ class ComplianceReportService
      */
     public function companies(int $month, int $year, ?string $province = null): array
     {
-        $periodStart = Carbon::create($year, $month, 1)->startOfMonth();
-        $periodEnd = $periodStart->copy()->endOfMonth();
-
-        /** @var \Illuminate\Database\Eloquent\Collection<int, CompanyProfile> $companies */
         $companies = CompanyProfile::query()
             ->when($province, fn ($query, string $province) => $query->where('province', $province))
             ->orderBy('company_name')
             ->orderBy('id')
             ->get(['id', 'company_name', 'province', 'verification_status']);
 
-        if ($companies->isEmpty()) {
-            return [];
-        }
-
-        $companyIds = $companies->pluck('id')->all();
-
-        $activeJobs = $this->countByCompany(
-            DB::table('job_postings')
-                ->whereIn('company_profile_id', $companyIds)
-                ->where('status', SupervisionDashboardService::ACTIVE_JOB_STATUS)
-                ->where('created_at', '<=', $periodEnd)
-        );
-
-        $rejectedJobs = $this->countByCompany(
-            DB::table('job_postings')
-                ->whereIn('company_profile_id', $companyIds)
-                ->where('status', self::REJECTED_JOB_STATUS)
-                ->whereBetween('created_at', [$periodStart, $periodEnd])
-        );
-
-        $activeWorkers = DB::table('hired_workers')
-            ->whereIn('company_profile_id', $companyIds)
-            ->where('employment_status', self::ACTIVE_WORKER_STATUS)
-            ->whereDate('start_date', '<=', $periodEnd->toDateString())
-            ->get(['id', 'company_profile_id']);
-
-        $reports = DB::table('salary_reports')
-            ->whereIn('company_profile_id', $companyIds)
-            ->where('period_month', $month)
-            ->where('period_year', $year)
-            ->get(['company_profile_id', 'hired_worker_id', 'worker_confirmation_status']);
-
-        $reportedWorkerIds = $reports->pluck('hired_worker_id')->unique()->flip();
-
-        $openComplaints = $this->countByCompany(
-            DB::table('worker_complaints')
-                ->whereIn('company_profile_id', $companyIds)
-                ->whereIn('status', SupervisionDashboardService::OPEN_COMPLAINT_STATUSES)
-                ->where('created_at', '<=', $periodEnd)
-        );
+        $data = $this->periodData($companies->modelKeys(), Carbon::create($year, $month, 1)->startOfMonth());
 
         return $companies
-            ->map(function (CompanyProfile $company) use ($activeJobs, $rejectedJobs, $activeWorkers, $reports, $reportedWorkerIds, $openComplaints): array {
-                $workers = $activeWorkers->where('company_profile_id', $company->id);
-                $companyReports = $reports->where('company_profile_id', $company->id);
-
-                $metrics = [
-                    'verification_status' => $company->verification_status,
-                    'active_jobs' => (int) $activeJobs->get($company->id, 0),
-                    'rejected_jobs' => (int) $rejectedJobs->get($company->id, 0),
-                    'active_workers' => $workers->count(),
-                    'salary_reports' => $companyReports->count(),
-                    'unreported_workers' => $workers->reject(fn (object $worker): bool => $reportedWorkerIds->has($worker->id))->count(),
-                    'disputed_reports' => $companyReports->where('worker_confirmation_status', self::DISPUTED_CONFIRMATION_STATUS)->count(),
-                    'open_complaints' => (int) $openComplaints->get($company->id, 0),
-                ];
+            ->map(function (CompanyProfile $company) use ($data): array {
+                $metrics = $this->metricsFor($company, $data);
 
                 return [
                     'company_id' => $company->id,
@@ -157,6 +98,62 @@ class ComplianceReportService
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * Mengambil data lowongan, pekerja, laporan gaji, dan pengaduan untuk satu periode.
+     *
+     * @param  list<int>  $companyIds
+     * @return array<string, Collection>
+     */
+    private function periodData(array $companyIds, Carbon $periodStart): array
+    {
+        $periodEnd = $periodStart->copy()->endOfMonth();
+        $rows = fn (string $table): Builder => DB::table($table)->whereIn('company_profile_id', $companyIds);
+
+        return [
+            'active_jobs' => $this->countByCompany($rows('job_postings')
+                ->where('status', SupervisionDashboardService::ACTIVE_JOB_STATUS)
+                ->where('created_at', '<=', $periodEnd)),
+            'rejected_jobs' => $this->countByCompany($rows('job_postings')
+                ->where('status', self::REJECTED_JOB_STATUS)
+                ->whereBetween('created_at', [$periodStart, $periodEnd])),
+            'open_complaints' => $this->countByCompany($rows('worker_complaints')
+                ->whereIn('status', SupervisionDashboardService::OPEN_COMPLAINT_STATUSES)
+                ->where('created_at', '<=', $periodEnd)),
+            'workers' => $rows('hired_workers')
+                ->where('employment_status', self::ACTIVE_WORKER_STATUS)
+                ->whereDate('start_date', '<=', $periodEnd->toDateString())
+                ->get(['id', 'company_profile_id']),
+            'reports' => $rows('salary_reports')
+                ->where('period_month', $periodStart->month)
+                ->where('period_year', $periodStart->year)
+                ->get(['company_profile_id', 'hired_worker_id', 'worker_confirmation_status']),
+        ];
+    }
+
+    /**
+     * Menghitung angka satu perusahaan dari data periode yang sudah diambil.
+     *
+     * @param  array<string, Collection>  $data
+     * @return array<string, int|string|null>
+     */
+    private function metricsFor(CompanyProfile $company, array $data): array
+    {
+        $workers = $data['workers']->where('company_profile_id', $company->id);
+        $reports = $data['reports']->where('company_profile_id', $company->id);
+        $reportedWorkerIds = $data['reports']->pluck('hired_worker_id');
+
+        return [
+            'verification_status' => $company->verification_status,
+            'active_jobs' => (int) $data['active_jobs']->get($company->id, 0),
+            'rejected_jobs' => (int) $data['rejected_jobs']->get($company->id, 0),
+            'active_workers' => $workers->count(),
+            'salary_reports' => $reports->count(),
+            'unreported_workers' => $workers->whereNotIn('id', $reportedWorkerIds)->count(),
+            'disputed_reports' => $reports->where('worker_confirmation_status', self::DISPUTED_CONFIRMATION_STATUS)->count(),
+            'open_complaints' => (int) $data['open_complaints']->get($company->id, 0),
+        ];
     }
 
     /**

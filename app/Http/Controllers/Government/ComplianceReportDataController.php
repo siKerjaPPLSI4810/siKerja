@@ -16,11 +16,8 @@ class ComplianceReportDataController extends Controller
      */
     public function index(ComplianceReportRequest $request, ComplianceReportService $service): JsonResponse
     {
-        $period = $request->period();
-        $filters = $request->filters();
-
         return response()
-            ->json(['data' => $service->report($period['month'], $period['year'], $filters['province'], $filters['result'])])
+            ->json(['data' => $service->report($request->period(), $request->filters())])
             ->header('Cache-Control', 'no-store, private');
     }
 }
