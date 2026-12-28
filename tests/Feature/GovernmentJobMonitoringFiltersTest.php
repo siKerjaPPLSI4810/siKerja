@@ -109,7 +109,7 @@ class GovernmentJobMonitoringFiltersTest extends GovernmentJobInspectionTestCase
         $dom=$this->xpath($response->getContent());
         $options=$dom->query('//select[@name="status"]/option');
         $this->assertSame(2,$options->length); $this->assertSame('published',$options->item(0)->getAttribute('value'));
-        $response->assertSee('Pilih Published (Tayang) atau Closed (Ditutup)')->assertDontSee('Belum disepakati')->assertDontSee('Semua status dalam cakupan monitoring');
+        $response->assertSee('Pilih lowongan yang tayang atau yang sudah ditutup.')->assertDontSee('Belum disepakati')->assertDontSee('Semua status dalam cakupan monitoring');
     }
 
     public function test_valid_but_unmatched_filter_values_remain_visible_without_dummy_choices(): void
