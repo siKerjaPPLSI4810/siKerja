@@ -127,9 +127,19 @@ class PsychologicalTestController extends Controller
                 ->first();
         }
 
-        // Tampilkan pemberitahuan jika versi penilaian paket aktif belum didukung sistem.
-        if ($test !== null && (int) $test->question_count > 0 && $activeAttempt === null
-            && Schema::hasColumn('psychological_tests', 'scoring_version')) {
+        if ($test !== null && Schema::hasColumn('psychological_tests', 'scoring_version')) {
+            $activeColumns = ['id', 'scoring_version'];
+            if (Schema::hasColumn('psychological_tests', 'max_attempts')) {
+                $activeColumns = array_merge($activeColumns, [
+                    'max_attempts',
+                    'cooldown_days',
+                    'recognized_score_policy',
+                    'min_questions_per_package',
+                    'max_questions_per_package',
+                    'min_questions_per_category',
+                ]);
+            }
+
             $activeModel = PsychologicalTest::query()
                 ->where('is_active', true)
                 ->orderBy('id')
@@ -140,6 +150,7 @@ class PsychologicalTestController extends Controller
                     $attemptPolicy = (new PsychologicalTestPolicyService)->evaluateEligibility($profile, $activeModel);
                 }
 
+                // Tampilkan pemberitahuan jika versi penilaian paket aktif belum didukung sistem.
                 if ((int) $test->question_count > 0 && $activeAttempt === null) {
                     $supportedVersions = [
                         PsychologicalTestPracticeScoring::VERSION,
