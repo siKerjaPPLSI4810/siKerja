@@ -37,9 +37,9 @@ Baseline integrasi: `78c6ca33f54374c288c731ffdcb2419cced7e753` (PR #6, Feature 3
 
 ## Tampilan dan batas data
 
-Delapan kolom dipertahankan: nama lowongan, perusahaan, kategori, lokasi, estimasi gaji, tanggal pengajuan, status Menunggu Tinjauan dan tindakan. Ada tabel responsif, label input, error validasi, empty state antrean, hasil pencarian kosong dan fallback data belum dimuat. Nilai dinamis memakai escaping Blade.
+Tujuh kolom ditampilkan: nama lowongan, perusahaan, kategori, lokasi, estimasi gaji, status Menunggu Tinjauan dan tindakan. Ada tabel responsif, label input, error validasi, empty state antrean, hasil pencarian kosong dan fallback data belum dimuat. Nilai dinamis memakai escaping Blade.
 
-Tidak ada sumber tanggal pengajuan sah pada skema existing. Controller tidak mengirim `$submissionDates`, sehingga kolom tanggal tetap Belum tersedia; tidak mengambil created_at/updated_at sebagai pengganti. Gaji null tetap Belum tersedia. Tidak ada data contoh dalam halaman aplikasi.
+Kolom tanggal pengajuan dihapus karena skema tidak menyimpan tanggal pengajuan; created_at/updated_at tidak dipakai sebagai pengganti. Gaji null tetap Belum tersedia. Tidak ada data contoh dalam halaman aplikasi.
 
 ## Dasar dan dokumentasi
 

@@ -75,7 +75,7 @@
             </div>
             <div class="table-responsive" role="region" aria-label="Daftar pengajuan lowongan" tabindex="0">
                 <table class="table table-bordered table-hover align-middle mb-0 small">
-                    <caption class="visually-hidden">Antrean lowongan berstatus pending_approval. Tanggal pengajuan ditampilkan jika tersedia.</caption>
+                    <caption class="visually-hidden">Antrean lowongan yang menunggu tinjauan pemerintah.</caption>
                     <thead class="table-light">
                         <tr>
                             <th scope="col">Nama lowongan</th>
@@ -83,7 +83,6 @@
                             <th scope="col">Kategori</th>
                             <th scope="col">Lokasi</th>
                             <th scope="col">Estimasi gaji</th>
-                            <th scope="col">Tanggal pengajuan</th>
                             <th scope="col">Status</th>
                             <th scope="col" class="text-end">Tindakan</th>
                         </tr>
@@ -96,14 +95,6 @@
                                 <td class="text-break">{{ $job->category }}</td>
                                 <td class="text-break">{{ $job->location }}</td>
                                 <td class="text-nowrap">{{ $job->salary_around !== null ? 'Rp '.number_format((float) $job->salary_around, 0, ',', '.') : 'Belum tersedia' }}</td>
-                                <td>
-                                    {{-- Peta presentasi opsional; jangan mengganti tanggal pengajuan dengan created_at. --}}
-                                    @if (isset($submissionDates[$job->id]))
-                                        <time datetime="{{ $submissionDates[$job->id]->toIso8601String() }}">{{ $submissionDates[$job->id]->format('d M Y H:i') }}</time>
-                                    @else
-                                        <span class="text-muted">Belum tersedia</span>
-                                    @endif
-                                </td>
                                 <td><span class="badge bg-warning text-dark text-wrap">Menunggu Tinjauan</span></td>
                                 <td class="text-end text-nowrap">
                                     @if (Route::has('government.job-inspections.show'))
@@ -116,7 +107,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center py-5">
+                                <td colspan="7" class="text-center py-5">
                                     <h3 class="h6">{{ $hasFilters ? 'Tidak ada pengajuan yang sesuai' : 'Belum ada pengajuan lowongan' }}</h3>
                                     <p class="text-muted mb-0">{{ $hasFilters ? 'Ubah kata pencarian atau reset filter untuk melihat pengajuan lainnya.' : 'Pengajuan baru akan tampil di sini setelah perusahaan mengirim lowongan untuk ditinjau.' }}</p>
                                     @if ($hasFilters && $indexAvailable)
