@@ -16,6 +16,12 @@ class ComplianceReportExportController extends Controller
         'rejected' => 'Ditolak',
     ];
 
+    private const HEADERS = [
+        'Periode', 'Perusahaan', 'Provinsi', 'Status verifikasi', 'Lowongan aktif', 'Lowongan ditolak',
+        'Pekerja aktif', 'Pekerja sudah dilaporkan', 'Jumlah laporan gaji', 'Konfirmasi tidak sesuai',
+        'Pengaduan belum selesai', 'Jumlah temuan', 'Temuan', 'Hasil evaluasi',
+    ];
+
     /**
      * PBI 3.5.2 - Sub-task 3.5.2.5: ekspor laporan kepatuhan ke CSV dengan filter yang sama dengan halaman.
      * Pemisah titik koma (;) dan BOM UTF-8 dipakai agar file langsung terbaca rapi di Excel berbahasa Indonesia.
@@ -23,41 +29,17 @@ class ComplianceReportExportController extends Controller
     public function __invoke(ComplianceReportRequest $request, ComplianceReportService $service): StreamedResponse
     {
         $period = $request->period();
-        $filters = $request->filters();
-        $report = $service->report($period['month'], $period['year'], $filters['province'], $filters['result']);
+        $report = $service->report($request->period(), $request->filters());
         $fileName = sprintf('laporan-kepatuhan-%04d-%02d.csv', $period['year'], $period['month']);
 
         return response()->streamDownload(function () use ($report): void {
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
 
-            fputcsv($output, [
-                'Periode', 'Perusahaan', 'Provinsi', 'Status verifikasi', 'Lowongan aktif', 'Lowongan ditolak',
-                'Pekerja aktif', 'Pekerja sudah dilaporkan', 'Jumlah laporan gaji', 'Konfirmasi tidak sesuai',
-                'Pengaduan belum selesai', 'Jumlah temuan', 'Temuan', 'Hasil evaluasi',
-            ], ';');
+            fputcsv($output, self::HEADERS, ';');
 
             foreach ($report['companies'] as $company) {
-                $findings = collect($company['evaluation']['findings'])
-                    ->map(fn (string $finding): string => ComplianceEvaluationService::FINDINGS[$finding]['label'] ?? $finding)
-                    ->implode(', ');
-
-                fputcsv($output, array_map($this->safeCell(...), [
-                    $report['period']['label'],
-                    $company['company_name'],
-                    $company['province'] ?? '',
-                    self::VERIFICATION_LABELS[$company['verification_status']] ?? 'Tidak diketahui',
-                    $company['active_jobs'],
-                    $company['rejected_jobs'],
-                    $company['active_workers'],
-                    $company['active_workers'] - $company['unreported_workers'],
-                    $company['salary_reports'],
-                    $company['disputed_reports'],
-                    $company['open_complaints'],
-                    $company['evaluation']['finding_count'],
-                    $findings,
-                    $company['evaluation']['result_label'],
-                ]), ';');
+                fputcsv($output, array_map($this->safeCell(...), $this->row($report['period']['label'], $company)), ';');
             }
 
             fclose($output);
@@ -65,6 +47,38 @@ class ComplianceReportExportController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Cache-Control' => 'no-store, private',
         ]);
+    }
+
+    /**
+     * Isi satu baris CSV, dengan urutan yang sama dengan HEADERS.
+     *
+     * @param  array<string, mixed>  $company
+     * @return list<int|string>
+     */
+    private function row(string $periodLabel, array $company): array
+    {
+        $evaluation = $company['evaluation'];
+        $findings = array_map(
+            fn (string $finding): string => ComplianceEvaluationService::FINDINGS[$finding]['label'] ?? $finding,
+            $evaluation['findings']
+        );
+
+        return [
+            $periodLabel,
+            $company['company_name'],
+            $company['province'] ?? '',
+            self::VERIFICATION_LABELS[$company['verification_status']] ?? 'Tidak diketahui',
+            $company['active_jobs'],
+            $company['rejected_jobs'],
+            $company['active_workers'],
+            $company['active_workers'] - $company['unreported_workers'],
+            $company['salary_reports'],
+            $company['disputed_reports'],
+            $company['open_complaints'],
+            $evaluation['finding_count'],
+            implode(', ', $findings),
+            $evaluation['result_label'],
+        ];
     }
 
     /**
