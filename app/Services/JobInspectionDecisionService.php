@@ -28,23 +28,33 @@ class JobInspectionDecisionService
                 throw new ConflictHttpException('Status pengajuan sudah berubah. Muat ulang sebelum memeriksa kembali.');
             }
 
-            if ($data['action'] === 'approve') {
-                $company = CompanyProfile::query()->lockForUpdate()->find($job->company_profile_id);
-                if ($company?->verification_status !== 'verified') {
-                    throw ValidationException::withMessages(['company' => 'Perusahaan harus terverifikasi sebelum lowongan disetujui.']);
-                }
-                $rules = JobPostingValidation::rules();
-                unset($rules['is_draft']);
-                // Validate the current stored record, not request-supplied job fields.
-                Validator::make($job->getAttributes(), $rules, JobPostingValidation::messages())->validate();
-                $changes = ['status' => 'published', 'approved_by' => $reviewer->id, 'rejection_reason' => null];
-            } else {
-                // Reject and request_changes share the existing status/column; action is not persisted separately.
-                $changes = ['status' => 'rejected', 'approved_by' => null, 'rejection_reason' => $data['rejection_reason']];
-            }
-            $job->update($changes);
+            $job->update($data['action'] === 'approve'
+                ? $this->approvalChanges($job, $reviewer)
+                : $this->rejectionChanges($data['rejection_reason']));
 
             return $job;
         }, 3);
+    }
+
+    // Lowongan hanya boleh disetujui jika perusahaan terverifikasi dan isinya masih memenuhi aturan.
+    private function approvalChanges(JobPosting $job, User $reviewer): array
+    {
+        $company = CompanyProfile::query()->lockForUpdate()->find($job->company_profile_id);
+        if ($company?->verification_status !== 'verified') {
+            throw ValidationException::withMessages(['company' => 'Perusahaan harus terverifikasi sebelum lowongan disetujui.']);
+        }
+
+        $rules = JobPostingValidation::rules();
+        unset($rules['is_draft']);
+        // Yang divalidasi adalah data tersimpan, bukan kiriman dari browser.
+        Validator::make($job->getAttributes(), $rules, JobPostingValidation::messages())->validate();
+
+        return ['status' => 'published', 'approved_by' => $reviewer->id, 'rejection_reason' => null];
+    }
+
+    // Tolak dan Minta Perbaikan memakai status yang sama; alasannya dibaca perusahaan.
+    private function rejectionChanges(string $reason): array
+    {
+        return ['status' => 'rejected', 'approved_by' => null, 'rejection_reason' => $reason];
     }
 }
