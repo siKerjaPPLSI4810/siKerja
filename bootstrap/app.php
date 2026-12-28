@@ -11,6 +11,9 @@ use Illuminate\Validation\ValidationException;
 $isComplaintApi = static fn (Request $request): bool => $request->is(
     'pemerintah/api/pengaduan-pekerja', 'pemerintah/api/pengaduan-pekerja/*'
 );
+$isComplaintWeb = static fn (Request $request): bool => preg_match(
+    '~\Apemerintah/pengaduan-pekerja(?:/[^/]+(?:/(?:bukti|penanganan))?)?\z~', $request->decodedPath()
+) === 1;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,8 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware) use ($isComplaintApi): void {
-        $middleware->trimStrings(except: [$isComplaintApi]);
+    ->withMiddleware(function (Middleware $middleware) use ($isComplaintApi, $isComplaintWeb): void {
+        $middleware->trimStrings(except: [$isComplaintApi, $isComplaintWeb]);
 
         $middleware->redirectGuestsTo(function (Request $request): string {
             if ($request->is('perusahaan*')) {
@@ -29,17 +32,23 @@ return Application::configure(basePath: dirname(__DIR__))
             return route('login');
         });
     })
-    ->withExceptions(function (Exceptions $exceptions) use ($isComplaintApi): void {
+    ->withExceptions(function (Exceptions $exceptions) use ($isComplaintApi, $isComplaintWeb): void {
         $salaryMonitoringPath = 'pemerintah/api/monitoring-laporan-gaji';
         $salaryCompliancePath = 'pemerintah/api/monitoring-kesesuaian-gaji';
         $salaryComplianceWebPath = 'pemerintah/monitoring-kesesuaian-gaji';
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => ! $request->is($salaryComplianceWebPath)
+            fn (Request $request) => ! $isComplaintWeb($request) && ! $request->is($salaryComplianceWebPath)
                 && ($isComplaintApi($request) || $request->is($salaryMonitoringPath, $salaryCompliancePath, 'api/*', 'pemerintah/api/pemeriksaan-perusahaan', 'pemerintah/api/pemeriksaan-perusahaan/*', 'pemerintah/api/status-verifikasi-perusahaan', 'pemerintah/api/status-verifikasi-perusahaan/*', 'pemerintah/api/pemeriksaan-lowongan', 'pemerintah/api/pemeriksaan-lowongan/*', 'pemerintah/api/monitoring-lowongan', 'pemerintah/api/monitoring-lowongan/*') || $request->expectsJson()),
         );
-        $exceptions->report(function (Throwable $error) use ($isComplaintApi, $salaryCompliancePath, $salaryComplianceWebPath) {
-            if (app()->bound('request') && $isComplaintApi(request())) {
-                $event = 'worker_complaint_monitoring_failed';
+        $exceptions->render(function (ValidationException $error, Request $request) use ($isComplaintWeb) {
+            if ($isComplaintWeb($request)) {
+                // Avoid the default HTML validation redirect and input flash.
+                return response('', 422);
+            }
+        });
+        $exceptions->report(function (Throwable $error) use ($isComplaintApi, $isComplaintWeb, $salaryCompliancePath, $salaryComplianceWebPath) {
+            if (app()->bound('request') && ($isComplaintApi(request()) || $isComplaintWeb(request()))) {
+                $event = $isComplaintApi(request()) ? 'worker_complaint_monitoring_failed' : 'worker_complaint_web_failed';
                 Log::error($event, ['category' => match (true) {
                     $error instanceof PDOException => 'database',
                     $error instanceof UnexpectedValueException => 'contract',
@@ -57,10 +66,41 @@ return Application::configure(basePath: dirname(__DIR__))
                 return false;
             }
         });
-        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, Throwable $error) use ($isComplaintApi, $salaryMonitoringPath, $salaryCompliancePath, $salaryComplianceWebPath) {
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, Throwable $error) use ($isComplaintApi, $isComplaintWeb, $salaryMonitoringPath, $salaryCompliancePath, $salaryComplianceWebPath) {
             $request = request();
             $status = $response->getStatusCode();
             $complaintConflict = 'Data pengaduan telah berubah atau tidak dapat diperbarui dengan versi tersebut. Silakan buka kembali detail pengaduan.';
+
+            if ($isComplaintWeb($request)) {
+                if ($response->isRedirect() && $error instanceof \Illuminate\Auth\AuthenticationException) {
+                    redirect()->setIntendedUrl(route('government.worker-complaints.index'));
+                    $response->headers->set('Cache-Control', 'private, no-store');
+
+                    return $response;
+                }
+
+                if ($status === 409 && $request->routeIs('government.worker-complaints.update')) {
+                    return response()->view('government.worker-complaints.show', [
+                        'conflictMessage' => $complaintConflict,
+                        'reloadUrl' => route('government.worker-complaints.show', ['complaint' => $request->route('complaint')]),
+                        'showComplaintListLink' => false,
+                    ], 409, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'text/html; charset=UTF-8']);
+                }
+
+                return response()->view('government.worker-complaints.error', [
+                    'message' => match ($status) {
+                        403 => 'Akses pengaduan ditolak.',
+                        404 => str_ends_with($request->decodedPath(), '/bukti') && substr_count($request->decodedPath(), '/') === 3
+                            ? 'Bukti pengaduan tidak tersedia.' : 'Data pengaduan tidak ditemukan.',
+                        405 => 'Metode permintaan tidak diizinkan.',
+                        419 => 'Sesi formulir tidak valid. Silakan muat ulang halaman.',
+                        422 => 'Parameter permintaan tidak valid.',
+                        503 => 'Layanan pengaduan belum tersedia.',
+                        default => 'Data pengaduan gagal dimuat.',
+                    },
+                ], $status, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'text/html; charset=UTF-8']
+                    + ($status === 405 ? ['Allow' => $response->headers->get('Allow')] : []));
+            }
 
             if ($isComplaintApi($request)) {
                 $errors = [];
