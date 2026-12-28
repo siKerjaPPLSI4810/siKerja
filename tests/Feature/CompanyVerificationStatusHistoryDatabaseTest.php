@@ -1,5 +1,5 @@
 <?php
-
+//Test database untuk riwayat status verifikasi perusahaan
 namespace Tests\Feature;
 
 use App\Models\CompanyInspection;
