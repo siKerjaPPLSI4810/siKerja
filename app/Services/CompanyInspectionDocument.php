@@ -44,6 +44,17 @@ class CompanyInspectionDocument
         return $contained ? $reference : null;
     }
 
+    public function presentation(CompanyProfile $company): array
+    {
+        $path = $this->path($company);
+
+        return [
+            'available' => $path !== null,
+            'display_name' => $path ? 'Dokumen legalitas perusahaan' : null,
+            'download_url' => $path ? route('government.company-inspections.document', $company) : null,
+        ];
+    }
+
     public function download(CompanyProfile $company): StreamedResponse
     {
         $path = $this->path($company);
