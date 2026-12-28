@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             CompanyJobSprint1Seeder::class,
             CompanyWorkerSalarySprint2Seeder::class,
             GovernmentWorkforceMappingSeeder::class,
+            ComplianceDemoSeeder::class,
         ]);
     }
 }
