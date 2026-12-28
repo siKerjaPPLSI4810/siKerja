@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,12 +23,38 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $salaryMonitoringPath = 'pemerintah/api/monitoring-laporan-gaji';
+        $salaryCompliancePath = 'pemerintah/api/monitoring-kesesuaian-gaji';
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is($salaryMonitoringPath, 'api/*', 'pemerintah/api/pemeriksaan-perusahaan', 'pemerintah/api/pemeriksaan-perusahaan/*', 'pemerintah/api/status-verifikasi-perusahaan', 'pemerintah/api/status-verifikasi-perusahaan/*', 'pemerintah/api/pemeriksaan-lowongan', 'pemerintah/api/pemeriksaan-lowongan/*', 'pemerintah/api/monitoring-lowongan', 'pemerintah/api/monitoring-lowongan/*') || $request->expectsJson(),
+            fn (Request $request) => ($request->is($salaryMonitoringPath, $salaryCompliancePath, 'api/*', 'pemerintah/api/pemeriksaan-perusahaan', 'pemerintah/api/pemeriksaan-perusahaan/*', 'pemerintah/api/status-verifikasi-perusahaan', 'pemerintah/api/status-verifikasi-perusahaan/*', 'pemerintah/api/pemeriksaan-lowongan', 'pemerintah/api/pemeriksaan-lowongan/*', 'pemerintah/api/monitoring-lowongan', 'pemerintah/api/monitoring-lowongan/*') || $request->expectsJson()),
         );
-        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response) use ($salaryMonitoringPath) {
+        $exceptions->report(function (Throwable $error) use ($salaryCompliancePath) {
+            if (app()->bound('request') && request()->is($salaryCompliancePath)) {
+                $event = 'salary_compliance_monitoring_failed';
+                Log::error($event, ['exception_type' => $error::class]);
+
+                return false;
+            }
+        });
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, Throwable $error) use ($salaryMonitoringPath, $salaryCompliancePath) {
             $request = request();
             $status = $response->getStatusCode();
+
+            if ($request->is($salaryCompliancePath)) {
+                $body = $status === 422 ? json_decode($response->getContent(), true) : [];
+
+                return response()->json([
+                    'message' => match ($status) {
+                        401 => 'Autentikasi diperlukan.',
+                        403 => 'Akses monitoring kesesuaian gaji ditolak.',
+                        405 => 'Metode permintaan tidak diizinkan.',
+                        422 => 'Parameter permintaan tidak valid.',
+                        503 => 'Layanan monitoring kesesuaian gaji belum tersedia.',
+                        default => 'Data monitoring kesesuaian gaji gagal dimuat.',
+                    },
+                    'errors' => (object) ($body['errors'] ?? []),
+                ], $status, ['Cache-Control' => 'private, no-store']
+                    + ($status === 405 ? ['Allow' => $response->headers->get('Allow')] : []));
+            }
 
             if ($request->is($salaryMonitoringPath)) {
                 $body = $status === 422 ? json_decode($response->getContent(), true) : [];
