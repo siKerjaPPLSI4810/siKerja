@@ -14,6 +14,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
+Route::prefix('pemerintah/api/pemeriksaan-perusahaan')
+    ->name('government.company-inspections.api.')
+    ->middleware(['auth', 'can:access-government'])
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\Government\CompanyInspectionDataController::class, 'index'])->name('index');
+        Route::get('/{companyProfile}', [\App\Http\Controllers\Government\CompanyInspectionDataController::class, 'show'])
+            ->whereNumber('companyProfile')->name('show');
+    });
+
 Route::get('/', function (Request $request, NikVerificationService $nikService) {
     if (Auth::check()) {
         if (Auth::user()->role === 'perusahaan') {
