@@ -52,8 +52,8 @@ class ComplianceReportRequest extends FormRequest
     public function period(): array
     {
         return [
-            'month' => (int) ($this->validated('month') ?? now()->month),
-            'year' => (int) ($this->validated('year') ?? now()->year),
+            'month' => (int) ($this->validated('month') ?? now('Asia/Jakarta')->month),
+            'year' => (int) ($this->validated('year') ?? now('Asia/Jakarta')->year),
         ];
     }
 
