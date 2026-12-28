@@ -54,6 +54,8 @@ Route::prefix('pemerintah')->name('government.')
             ->name('job-monitoring.index');
         Route::get('/monitoring-laporan-gaji', [\App\Http\Controllers\Government\SalaryReportMonitoringController::class, 'index'])
             ->name('salary-report-monitoring.index');
+        Route::get('/monitoring-kesesuaian-gaji', [\App\Http\Controllers\Government\SalaryComplianceMonitoringController::class, 'index'])
+            ->name('salary-compliance-monitoring.index');
         Route::get('/api/monitoring-kesesuaian-gaji', [\App\Http\Controllers\Government\SalaryComplianceMonitoringDataController::class, 'index'])
             ->name('salary-compliance-monitoring.api.index');
         Route::get('/api/monitoring-laporan-gaji', [\App\Http\Controllers\Government\SalaryReportMonitoringDataController::class, 'index'])
