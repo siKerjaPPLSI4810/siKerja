@@ -6,6 +6,11 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+
+$isComplaintApi = static fn (Request $request): bool => $request->is(
+    'pemerintah/api/pengaduan-pekerja', 'pemerintah/api/pengaduan-pekerja/*'
+);
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,7 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
+    ->withMiddleware(function (Middleware $middleware) use ($isComplaintApi): void {
+        $middleware->trimStrings(except: [$isComplaintApi]);
+
         $middleware->redirectGuestsTo(function (Request $request): string {
             if ($request->is('perusahaan*')) {
                 return route('company.login');
@@ -22,15 +29,26 @@ return Application::configure(basePath: dirname(__DIR__))
             return route('login');
         });
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
+    ->withExceptions(function (Exceptions $exceptions) use ($isComplaintApi): void {
         $salaryMonitoringPath = 'pemerintah/api/monitoring-laporan-gaji';
         $salaryCompliancePath = 'pemerintah/api/monitoring-kesesuaian-gaji';
         $salaryComplianceWebPath = 'pemerintah/monitoring-kesesuaian-gaji';
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => ! $request->is($salaryComplianceWebPath)
-                && ($request->is($salaryMonitoringPath, $salaryCompliancePath, 'api/*', 'pemerintah/api/pemeriksaan-perusahaan', 'pemerintah/api/pemeriksaan-perusahaan/*', 'pemerintah/api/status-verifikasi-perusahaan', 'pemerintah/api/status-verifikasi-perusahaan/*', 'pemerintah/api/pemeriksaan-lowongan', 'pemerintah/api/pemeriksaan-lowongan/*', 'pemerintah/api/monitoring-lowongan', 'pemerintah/api/monitoring-lowongan/*') || $request->expectsJson()),
+                && ($isComplaintApi($request) || $request->is($salaryMonitoringPath, $salaryCompliancePath, 'api/*', 'pemerintah/api/pemeriksaan-perusahaan', 'pemerintah/api/pemeriksaan-perusahaan/*', 'pemerintah/api/status-verifikasi-perusahaan', 'pemerintah/api/status-verifikasi-perusahaan/*', 'pemerintah/api/pemeriksaan-lowongan', 'pemerintah/api/pemeriksaan-lowongan/*', 'pemerintah/api/monitoring-lowongan', 'pemerintah/api/monitoring-lowongan/*') || $request->expectsJson()),
         );
-        $exceptions->report(function (Throwable $error) use ($salaryCompliancePath, $salaryComplianceWebPath) {
+        $exceptions->report(function (Throwable $error) use ($isComplaintApi, $salaryCompliancePath, $salaryComplianceWebPath) {
+            if (app()->bound('request') && $isComplaintApi(request())) {
+                $event = 'worker_complaint_monitoring_failed';
+                Log::error($event, ['category' => match (true) {
+                    $error instanceof PDOException => 'database',
+                    $error instanceof UnexpectedValueException => 'contract',
+                    default => 'internal',
+                }]);
+
+                return false;
+            }
+
             if (app()->bound('request') && request()->is($salaryCompliancePath, $salaryComplianceWebPath)) {
                 $event = request()->is($salaryComplianceWebPath)
                     ? 'salary_compliance_monitoring_web_failed' : 'salary_compliance_monitoring_failed';
@@ -39,9 +57,39 @@ return Application::configure(basePath: dirname(__DIR__))
                 return false;
             }
         });
-        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, Throwable $error) use ($salaryMonitoringPath, $salaryCompliancePath, $salaryComplianceWebPath) {
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, Throwable $error) use ($isComplaintApi, $salaryMonitoringPath, $salaryCompliancePath, $salaryComplianceWebPath) {
             $request = request();
             $status = $response->getStatusCode();
+            $complaintConflict = 'Data pengaduan telah berubah atau tidak dapat diperbarui dengan versi tersebut. Silakan buka kembali detail pengaduan.';
+
+            if ($isComplaintApi($request)) {
+                $errors = [];
+                if ($status === 422 && $error instanceof ValidationException) {
+                    $validationErrors = $error->errors();
+                    foreach (['q', 'status', 'complaint_type', 'page', 'per_page', 'history_page', 'filters',
+                        'action', 'expected_version', 'new_status', 'handling_note', 'request'] as $field) {
+                        if (array_key_exists($field, $validationErrors)) {
+                            $errors[$field] = ['Parameter tidak valid.'];
+                        }
+                    }
+                }
+
+                return response()->json([
+                    'message' => match ($status) {
+                        401 => 'Autentikasi diperlukan.',
+                        403 => 'Akses pengaduan ditolak.',
+                        404 => 'Data pengaduan tidak ditemukan.',
+                        405 => 'Metode permintaan tidak diizinkan.',
+                        409 => $complaintConflict,
+                        419 => 'Sesi formulir tidak valid. Silakan muat ulang halaman.',
+                        422 => 'Parameter permintaan tidak valid.',
+                        503 => 'Layanan pengaduan belum tersedia.',
+                        default => 'Data pengaduan gagal dimuat.',
+                    },
+                    'errors' => (object) $errors,
+                ], $status, ['Cache-Control' => 'private, no-store']
+                    + ($status === 405 ? ['Allow' => $response->headers->get('Allow')] : []));
+            }
 
             if ($request->is($salaryComplianceWebPath)) {
                 if ($response->isRedirect() || ($error instanceof HttpResponseException && in_array($status, [200, 422], true))) {
