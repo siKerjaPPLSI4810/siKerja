@@ -39,6 +39,15 @@ return [
             'throw' => true,
         ],
 
+        'complaint_evidence' => [
+            'driver' => 'local',
+            'root' => storage_path('app/complaint-evidence'),
+            'visibility' => 'private',
+            'directory_visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
