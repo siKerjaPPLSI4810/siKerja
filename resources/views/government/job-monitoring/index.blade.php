@@ -18,7 +18,7 @@
         </div>
     </div>
     <div class="alert alert-info" role="note">
-        Monitoring menampilkan Published secara default, termasuk deadline lewat atau belum tersedia. Pilih Closed untuk melihat lowongan yang ditutup. Status lain tidak termasuk monitoring.
+        Halaman ini menampilkan lowongan yang tayang, termasuk yang batas waktunya sudah lewat. Pilih status Ditutup untuk melihat lowongan yang sudah ditutup.
     </div>
 
     <div class="card mb-4">
@@ -73,10 +73,10 @@
                                 @endif
                                 {{-- Backend memasok opsi yang disepakati; tidak menetapkan cakupan status di view. --}}
                                 @foreach ($statusOptions ?? [] as $value => $label)
-                                    <option value="{{ $value }}" @selected(($filters['status'] ?? '') === (string) $value)>{{ $label }} ({{ $value }})</option>
+                                    <option value="{{ $value }}" @selected(($filters['status'] ?? '') === (string) $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            <div id="job-monitoring-status-help" class="form-text">Pilih Published (Tayang) atau Closed (Ditutup). Reset mengembalikan Published.</div>
+                            <div id="job-monitoring-status-help" class="form-text">Pilih lowongan yang tayang atau yang sudah ditutup.</div>
                             @error('status') <div id="job-monitoring-status-error" class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12 d-flex flex-wrap gap-2">
@@ -105,7 +105,7 @@
         </div>
         <div class="table-responsive" role="region" aria-label="Daftar monitoring lowongan kerja" tabindex="0">
             <table class="table table-bordered table-hover align-middle mb-0 small">
-                <caption class="visually-hidden">Informasi lowongan untuk monitoring pemerintah. Cakupan monitoring adalah Published atau Closed sesuai filter status.</caption>
+                <caption class="visually-hidden">Informasi lowongan untuk monitoring pemerintah. Lowongan yang ditampilkan mengikuti filter status.</caption>
                 <thead class="table-light">
                     <tr>
                         <th scope="col">Judul lowongan</th>
@@ -113,7 +113,7 @@
                         <th scope="col">Bidang/kategori pekerjaan</th>
                         <th scope="col">Lokasi</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Deadline</th>
+                        <th scope="col">Batas waktu</th>
                         <th scope="col" class="text-end">Tindakan</th>
                     </tr>
                 </thead>

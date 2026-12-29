@@ -67,7 +67,7 @@
             <p class="text-break mb-0" style="white-space: pre-line">{{ filled($job->requirements) ? $job->requirements : 'Belum tersedia' }}</p>
         </div>
     </section>
-    <p class="small text-muted">Monitoring mencakup Published dan Closed. Deadline lewat atau belum tersedia tidak otomatis mengubah status tayang. Penandaan baru hanya untuk Published.</p>
+    <p class="small text-muted">Batas waktu yang sudah lewat tidak otomatis menutup lowongan. Tanda tinjauan hanya dapat diberikan pada lowongan yang tayang.</p>
     @php($flag = $job->reviewFlag)
     <section class="card mb-4" aria-labelledby="review-flag-heading">
         <div class="card-body">

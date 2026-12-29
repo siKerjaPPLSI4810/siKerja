@@ -22,7 +22,7 @@ class GovernmentJobInspectionIndexTest extends GovernmentJobInspectionTestCase
             ->assertSee('Lowongan antrean')->assertSee('Pemeriksaan lowongan')
             ->assertSee(route('government.company-inspections.index'), false)
             ->assertSee(route('government.company-verification-statuses.index'), false)
-            ->assertDontSee('Detail belum tersedia')->assertSee('Belum tersedia')
+            ->assertDontSee('Detail belum tersedia')->assertDontSee('Tanggal pengajuan')
             ->assertSee(route('government.job-inspections.show', ['jobPosting' => $job->id]), false)
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame($before, $job->fresh()->getRawOriginal());
