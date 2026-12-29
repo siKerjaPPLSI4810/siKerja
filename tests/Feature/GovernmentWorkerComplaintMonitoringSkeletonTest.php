@@ -109,7 +109,7 @@ class GovernmentWorkerComplaintMonitoringSkeletonTest extends TestCase
 
         $page = $this->parseHtml($response->getContent());
         $url = route(self::ROUTE);
-        $this->assertSame(1, $page->query("//nav//a[@href='$url' and @aria-current='page' and contains(@class, 'btn-light') and normalize-space(.)='Pengaduan Pekerja']")->length);
+        $this->assertSame(1, $page->query("//nav//a[@href='$url' and @aria-current='page' and contains(@class, 'is-active') and normalize-space(.)='Pengaduan Pekerja']")->length);
         $this->assertSame(1, $page->query('//nav//a[@aria-current]')->length);
         foreach (['company-inspections', 'salary-report-monitoring', 'salary-compliance-monitoring'] as $feature) {
             $existingUrl = route("government.$feature.index");
