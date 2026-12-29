@@ -44,6 +44,7 @@ class GovernmentSalaryComplianceMonitoringIntegrationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         if (! $this->app->environment('testing') || $this->app->configurationIsCached()) {
             throw new RuntimeException('Salary compliance integration requires uncached testing configuration.');
         }
@@ -89,7 +90,6 @@ class GovernmentSalaryComplianceMonitoringIntegrationTest extends TestCase
 
     public function test_company_posts_reach_both_surfaces_with_exact_comparison_for_the_reported_period(): void
     {
-        Storage::fake('local');
         $owner = $this->company();
         $outside = $this->company('Outside Company Sentinel');
         $outside->update(['city' => 'Other Synthetic City', 'province' => 'Other Synthetic Province']);
@@ -271,13 +271,13 @@ class GovernmentSalaryComplianceMonitoringIntegrationTest extends TestCase
         ]);
         $application = JobApplication::factory()->create([
             'job_posting_id' => JobPosting::factory()->published()->for($company, 'company')
-                ->create(['location' => 'Synthetic Posting Location'])->id,
+                ->create(['title' => 'PRIVATE-POSITION-SENTINEL', 'location' => 'Synthetic Posting Location'])->id,
             'jobseeker_profile_id' => $jobseeker->id, 'status' => JobApplication::STATUS_DITERIMA,
         ]);
         $this->actingAs($company->user)->post(route('company.workers.store'), [
-            'job_application_id' => $application->id, 'position' => 'PRIVATE-POSITION-SENTINEL',
+            'job_application_id' => $application->id,
             'agreed_salary' => '8800000.00', 'start_date' => '2025-11-01', 'employment_status' => HiredWorker::STATUS_AKTIF,
-            ...($privateFiles ? ['contract_file' => UploadedFile::fake()->create('private-contract.pdf', 8, 'application/pdf')] : []),
+            'contract_file' => UploadedFile::fake()->create('private-contract.pdf', 8, 'application/pdf'),
         ])->assertRedirect(route('company.workers.index'))->assertSessionHas('status')->assertSessionHasNoErrors();
         $worker = HiredWorker::where('job_application_id', $application->id)->sole();
         $this->assertEquals($company->id, $worker->company_profile_id);
@@ -295,9 +295,8 @@ class GovernmentSalaryComplianceMonitoringIntegrationTest extends TestCase
         ?string $legacySnapshot = null,
     ): SalaryReport
     {
-        $response = $this->actingAs($owner->user)->post(route('company.salaries.store'), $this->salaryInput($worker, $amount) + (
-            $proof ? ['payment_proof_file' => UploadedFile::fake()->create('private-proof.pdf', 8, 'application/pdf')] : []
-        ))->assertRedirect(route('company.salaries.index'))->assertSessionHas('status')->assertSessionHasNoErrors();
+        $response = $this->actingAs($owner->user)->post(route('company.salaries.store'), $this->salaryInput($worker, $amount))
+            ->assertRedirect(route('company.salaries.index'))->assertSessionHas('status')->assertSessionHasNoErrors();
 
         if ($proof) {
             $response->assertSessionHas('status', fn ($flash) => str_contains($flash, self::PRIVATE_NAME));
@@ -317,7 +316,10 @@ class GovernmentSalaryComplianceMonitoringIntegrationTest extends TestCase
 
     private function salaryInput(HiredWorker $worker, string $amount): array
     {
-        return self::PERIOD + ['hired_worker_id' => $worker->id, 'reported_amount' => $amount, 'payment_date' => '2026-01-09'];
+        return self::PERIOD + [
+            'hired_worker_id' => $worker->id, 'reported_amount' => $amount, 'payment_date' => '2026-01-09',
+            'payment_proof_file' => UploadedFile::fake()->create('private-proof.pdf', 8, 'application/pdf'),
+        ];
     }
 
     private function legacy(CompanyProfile $owner): void

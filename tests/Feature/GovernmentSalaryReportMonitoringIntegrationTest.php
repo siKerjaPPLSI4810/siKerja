@@ -10,7 +10,9 @@ use App\Models\JobseekerProfile;
 use App\Models\SalaryReport;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\TestCase;
@@ -30,6 +32,7 @@ class GovernmentSalaryReportMonitoringIntegrationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         if (! $this->app->environment('testing') || $this->app->configurationIsCached()) {
             throw new RuntimeException('Salary integration tests require uncached testing configuration.');
         }
@@ -82,7 +85,8 @@ class GovernmentSalaryReportMonitoringIntegrationTest extends TestCase
             'company_profile_id' => $owner->id,
             'job_application_id' => $application->id,
             'jobseeker_profile_id' => $application->jobseeker_profile_id,
-            'position' => 'Integration position',
+            // Posisi dikunci ke judul lowongan, bukan ke isian yang dikirim perusahaan.
+            'position' => $application->jobPosting->title,
             'employment_status' => HiredWorker::STATUS_AKTIF,
         ]);
         $this->assertSame($this->asOf->subMonths(2)->toDateString(), $worker->start_date->toDateString());
@@ -107,8 +111,11 @@ class GovernmentSalaryReportMonitoringIntegrationTest extends TestCase
             'id' => $report->id, 'hired_worker_id' => $worker->id, 'company_profile_id' => $owner->id,
             'period_month' => $payload['period_month'], 'period_year' => $payload['period_year'],
             'reported_amount' => $payload['reported_amount'],
-            'payment_proof_file' => null, 'worker_confirmation_status' => SalaryReport::CONFIRM_PENDING,
+            'worker_confirmation_status' => SalaryReport::CONFIRM_PENDING,
         ]);
+        $this->assertNotNull($worker->contract_file);
+        $this->assertNotNull($report->payment_proof_file);
+        Storage::disk('local')->assertExists([$worker->contract_file, $report->payment_proof_file]);
         $this->assertSame($payload['payment_date'], $report->payment_date->toDateString());
         $this->assertNotSame($report->period_month, $report->payment_date->month);
         $this->assertDatabaseCount('salary_reports', 2);
@@ -261,6 +268,7 @@ class GovernmentSalaryReportMonitoringIntegrationTest extends TestCase
             'agreed_salary' => 48123679,
             'start_date' => $this->asOf->subMonths(2)->toDateString(),
             'employment_status' => HiredWorker::STATUS_AKTIF,
+            'contract_file' => UploadedFile::fake()->create('kontrak-kerja.pdf', 8, 'application/pdf'),
         ];
     }
 
@@ -281,6 +289,7 @@ class GovernmentSalaryReportMonitoringIntegrationTest extends TestCase
             'period_year' => $this->asOf->year,
             'reported_amount' => 48123679,
             'payment_date' => $this->asOf->subMonth()->endOfMonth()->toDateString(),
+            'payment_proof_file' => UploadedFile::fake()->create('bukti-gaji.pdf', 8, 'application/pdf'),
         ];
     }
 

@@ -10,8 +10,10 @@ use App\Models\SalaryReport;
 use App\Services\MinimumWageResolver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\MinimumWageFixture as Fixture;
 use Tests\TestCase;
 
@@ -26,6 +28,7 @@ class MinimumWageBenchmarkStorageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         if (! $this->app->environment('testing') || $this->app->configurationIsCached()) {
             throw new \RuntimeException('Benchmark migration requires uncached testing configuration.');
         }
@@ -208,6 +211,7 @@ class MinimumWageBenchmarkStorageTest extends TestCase
             'period_month' => $month,
             'reported_amount' => '2000.00',
             'payment_date' => '2020-01-01',
+            'payment_proof_file' => UploadedFile::fake()->create('bukti-gaji.pdf', 8, 'application/pdf'),
         ])->assertRedirect(route('company.salaries.index'))->assertSessionHasNoErrors();
     }
 }
