@@ -25,32 +25,24 @@ class CompanyVerificationService
     public function formatNpwp(?string $npwp): string
     {
         $clean = $this->cleanNpwp($npwp);
+        $length = strlen($clean);
 
-        if (strlen($clean) === 15) {
-            return sprintf(
-                '%s.%s.%s.%s-%s.%s',
-                substr($clean, 0, 2),
-                substr($clean, 2, 3),
-                substr($clean, 5, 3),
-                substr($clean, 8, 1),
-                substr($clean, 9, 3),
-                substr($clean, 12, 3)
-            );
+        if ($length !== 15 && $length !== 16) {
+            return $npwp ?? '';
         }
 
-        if (strlen($clean) === 16) {
-            return sprintf(
-                '%s.%s.%s.%s-%s.%s',
-                substr($clean, 0, 2),
-                substr($clean, 2, 3),
-                substr($clean, 5, 3),
-                substr($clean, 8, 2),
-                substr($clean, 10, 3),
-                substr($clean, 13, 3)
-            );
-        }
+        // Bedanya NPWP 15 dan 16 digit cuma di bagian ke-4 (1 atau 2 digit)
+        $part = $length - 14;
 
-        return $npwp ?? '';
+        return sprintf(
+            '%s.%s.%s.%s-%s.%s',
+            substr($clean, 0, 2),
+            substr($clean, 2, 3),
+            substr($clean, 5, 3),
+            substr($clean, 8, $part),
+            substr($clean, 8 + $part, 3),
+            substr($clean, 11 + $part, 3)
+        );
     }
 
     /**
