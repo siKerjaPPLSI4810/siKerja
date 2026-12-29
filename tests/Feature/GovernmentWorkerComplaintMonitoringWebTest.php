@@ -40,6 +40,7 @@ class GovernmentWorkerComplaintMonitoringWebTest extends TestCase
 
     public function test_guest_redirect_has_safe_intended_url_and_roles_are_rejected_before_queries(): void
     {
+        config(['worker_complaint_monitoring.enabled' => true]);
         foreach ([self::PATH, $this->detail(), $this->detail().'/bukti'] as $path) {
             $this->safe($this->get($path.'?q=PRIVATE-INTENDED', ['Accept' => 'application/json']), 302)
                 ->assertRedirect(route('login'))->assertSessionHas('url.intended', route('government.worker-complaints.index'));
@@ -47,13 +48,14 @@ class GovernmentWorkerComplaintMonitoringWebTest extends TestCase
 
         foreach ([['perusahaan', true], ['pencari_kerja', true], ['pemerintah', false]] as [$role, $active]) {
             $this->actingAs(User::factory()->make(['role' => $role, 'is_active' => $active]));
+            $this->assertNull(app(WorkerComplaintAccessPolicy::class)->grant(auth()->user()));
             foreach ([self::PATH, $this->detail(), $this->detail().'/bukti'] as $path) {
                 $this->withoutSql($path, 403);
             }
         }
     }
 
-    public function test_disabled_list_performs_no_policy_or_queries_and_enabled_default_denies(): void
+    public function test_disabled_list_performs_no_policy_or_queries_and_invalid_scopes_are_rejected(): void
     {
         $this->government(false);
         $this->assertFalse(config('worker_complaint_monitoring.enabled'));
@@ -66,13 +68,35 @@ class GovernmentWorkerComplaintMonitoringWebTest extends TestCase
         $this->withoutSql($this->detail().'/bukti', 503);
 
         config(['worker_complaint_monitoring.enabled' => true]);
-        $this->app->instance(WorkerComplaintAccessPolicy::class, new WorkerComplaintAccessPolicy);
-        $this->withoutSql(self::PATH, 403);
-        $this->withoutSql($this->detail(), 403);
         $this->grant(['read_list'], ['company_ids' => []]);
         $this->withoutSql(self::PATH, 403);
+        $this->withoutSql($this->detail(), 403);
         $this->grant(['read_list'], ['company_ids' => ['1']]);
         $this->withoutSql(self::PATH, 500);
+    }
+
+    public function test_active_government_can_open_the_complaint_menu_with_the_real_policy(): void
+    {
+        $this->government();
+        $this->get(self::PATH)->assertOk()->assertSeeText('CASE-001')->assertSeeText('CASE-OUTSIDE')
+            ->assertDontSeeText('Data pengaduan belum terhubung.');
+    }
+
+    public function test_real_grant_selects_the_first_500_company_ids_for_the_given_actor(): void
+    {
+        config(['worker_complaint_monitoring.enabled' => true]);
+        $ids = [$this->company, $this->otherCompany];
+        while (count($ids) < 501) {
+            $ids[] = $this->company('Perusahaan '.count($ids));
+        }
+
+        $actor = User::factory()->make(['role' => 'pemerintah', 'is_active' => true]);
+        $grant = app(WorkerComplaintAccessPolicy::class)->grant($actor);
+        $this->assertSame(array_slice($ids, 0, 500), $grant['company_ids']);
+        $this->assertEqualsCanonicalizing([
+            'read_list', 'read_detail', 'read_description', 'read_reporter_identity', 'read_history',
+            'read_history_notes', 'download_evidence', 'add_note', 'change_status',
+        ], $grant['capabilities']);
     }
 
     public function test_scope_list_detail_and_api_projection_have_parity(): void
