@@ -77,123 +77,182 @@ class NikVerificationService
     public function inspect(?string $rawNik, ?int $ignoreProfileId = null): array
     {
         $nik = trim((string) $rawNik);
-        $errors = [];
+        $errors = $this->formatErrors($nik);
+        $formatValid = $errors === [];
+        $region = $this->extractRegion($nik);
 
-        $isNotEmpty = $nik !== '';
-        $isNumeric = $isNotEmpty && ctype_digit($nik);
-        $is16Digits = $isNotEmpty && strlen($nik) === 16;
-
-        if (! $isNotEmpty) {
-            $errors[] = 'NIK wajib diisi untuk memverifikasi identitas pencari kerja.';
-        } else {
-            if (! $isNumeric) {
-                $errors[] = 'NIK tidak valid: hanya boleh berisi angka (0-9) tanpa spasi atau karakter khusus.';
-            }
-            if (! $is16Digits) {
-                $errors[] = 'NIK tidak valid: wajib terdiri dari tepat 16 digit angka (saat ini '.strlen($nik).' digit).';
-            }
+        $structureValid = $formatValid && $this->hasValidStructure($nik, $region);
+        if ($formatValid && ! $structureValid) {
+            $errors[] = 'NIK tidak valid: kode wilayah atau nomor urut pada NIK tidak sesuai format identitas kependudukan.';
         }
 
-        $provinceCode = $is16Digits ? substr($nik, 0, 2) : substr($nik, 0, 2);
-        $cityCode = strlen($nik) >= 4 ? substr($nik, 2, 2) : '--';
-        $districtCode = strlen($nik) >= 6 ? substr($nik, 4, 2) : '--';
-        $serialNumber = strlen($nik) >= 16 ? substr($nik, 12, 4) : '----';
-
-        $structureValid = false;
-        $provinceName = self::PROVINCE_CODES[$provinceCode] ?? 'Wilayah Nasional (Kode '.$provinceCode.')';
-
-        if ($isNumeric && $is16Digits) {
-            $allSameDigit = preg_match('/^(\d)\1{15}$/', $nik) === 1;
-            $invalidRegionOrSerial = $provinceCode === '00' || $cityCode === '00' || $districtCode === '00' || $serialNumber === '0000';
-
-            if ($allSameDigit || $invalidRegionOrSerial) {
-                $errors[] = 'NIK tidak valid: kode wilayah atau nomor urut pada NIK tidak sesuai format identitas kependudukan.';
-            } else {
-                $structureValid = true;
-            }
+        $isUnique = $formatValid && $this->isUnique($nik, $ignoreProfileId);
+        if ($formatValid && ! $isUnique) {
+            $errors[] = 'NIK tidak valid karena sudah terdaftar (ganda). Satu NIK hanya dapat digunakan untuk satu akun pencari kerja.';
         }
 
-        // Pemeriksaan keunikan NIK (Tidak Ganda)
-        $isUnique = true;
-        if ($isNumeric && $is16Digits) {
-            $query = JobseekerProfile::query()->where('nik', $nik);
-            if ($ignoreProfileId !== null) {
-                $query->where('id', '!=', $ignoreProfileId);
-            }
-            $isUnique = ! $query->exists();
-
-            if (! $isUnique) {
-                $errors[] = 'NIK tidak valid karena sudah terdaftar (ganda). Satu NIK hanya dapat digunakan untuk satu akun pencari kerja.';
-            }
-        }
-
-        // Ekstraksi informasi tanggal lahir & jenis kelamin dari digit ke-7 s/d 12 (DDMMYY)
-        $extractedBirthDate = null;
-        $extractedGender = null;
-
-        if ($isNumeric && $is16Digits) {
-            $dayRaw = (int) substr($nik, 6, 2);
-            $monthRaw = (int) substr($nik, 8, 2);
-            $yearRaw = (int) substr($nik, 10, 2);
-
-            $gender = $dayRaw > 40 ? 'Perempuan' : 'Laki-laki';
-            $day = $dayRaw > 40 ? $dayRaw - 40 : $dayRaw;
-
-            $currentTwoDigitYear = (int) date('y');
-            $fullYear = $yearRaw <= $currentTwoDigitYear ? 2000 + $yearRaw : 1900 + $yearRaw;
-
-            if ($day >= 1 && $day <= 31 && $monthRaw >= 1 && $monthRaw <= 12 && checkdate($monthRaw, $day, $fullYear)) {
-                $extractedBirthDate = sprintf('%04d-%02d-%02d', $fullYear, $monthRaw, $day);
-                $extractedGender = $gender;
-            }
-        }
-
-        $checks = [
-            'format_16_digit' => [
-                'label' => 'Panjang & Format 16 Digit Angka',
-                'passed' => $isNumeric && $is16Digits,
-                'detail' => ($isNumeric && $is16Digits)
-                    ? 'Sesuai (16 digit numerik)'
-                    : 'Tidak sesuai (harus tepat 16 digit angka)',
-            ],
-            'struktur_nik' => [
-                'label' => 'Pemeriksaan Struktur & Kode Wilayah NIK',
-                'passed' => $structureValid,
-                'detail' => $structureValid
-                    ? "Kode Wilayah {$provinceCode}.{$cityCode}.{$districtCode} ({$provinceName}) & No. Urut {$serialNumber} valid"
-                    : 'Kode wilayah atau nomor urut NIK tidak valid',
-            ],
-            'keunikan_nik' => [
-                'label' => 'Pemeriksaan NIK Tidak Ganda',
-                'passed' => $isNumeric && $is16Digits && $isUnique,
-                'detail' => ! ($isNumeric && $is16Digits)
-                    ? 'Menunggu format NIK 16 digit yang valid'
-                    : ($isUnique ? 'NIK belum terdaftar pada akun lain (Unik)' : 'NIK sudah digunakan oleh akun lain (Ganda)'),
-            ],
-        ];
-
-        $valid = empty($errors);
+        $valid = $errors === [];
 
         return [
             'valid' => $valid,
             'status_label' => $valid ? 'TERVERIFIKASI (VALID)' : 'DITOLAK (TIDAK VALID)',
             'message' => $valid
                 ? 'Pemeriksaan berhasil: Identitas NIK 16 digit valid, unik, dan telah terverifikasi.'
-                : ($errors[0] ?? 'NIK tidak valid.'),
+                : $errors[0],
             'errors' => $errors,
-            'checks' => $checks,
+            'checks' => [
+                'format_16_digit' => $this->formatCheck($formatValid),
+                'struktur_nik' => $this->structureCheck($structureValid, $region),
+                'keunikan_nik' => $this->uniquenessCheck($formatValid, $isUnique),
+            ],
             'extracted' => [
                 'nik' => $nik,
-                'province_code' => $provinceCode,
-                'province_name' => $provinceName,
-                'city_code' => $cityCode,
-                'district_code' => $districtCode,
-                'birth_date' => $extractedBirthDate,
-                'gender' => $extractedGender,
-                'serial_number' => $serialNumber,
+                ...$region,
+                ...$this->extractBirthData($nik, $formatValid),
                 'checked_at' => now()->format('d M Y H:i:s'),
             ],
         ];
     }
-}
 
+    /**
+     * Memeriksa bahwa NIK terisi, hanya berisi angka, dan tepat 16 digit.
+     *
+     * @return array<int, string>
+     */
+    private function formatErrors(string $nik): array
+    {
+        if ($nik === '') {
+            return ['NIK wajib diisi untuk memverifikasi identitas pencari kerja.'];
+        }
+
+        $errors = [];
+        if (! ctype_digit($nik)) {
+            $errors[] = 'NIK tidak valid: hanya boleh berisi angka (0-9) tanpa spasi atau karakter khusus.';
+        }
+        if (strlen($nik) !== 16) {
+            $errors[] = 'NIK tidak valid: wajib terdiri dari tepat 16 digit angka (saat ini '.strlen($nik).' digit).';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Mengambil kode wilayah dan nomor urut dari NIK.
+     *
+     * @return array<string, string>
+     */
+    private function extractRegion(string $nik): array
+    {
+        $length = strlen($nik);
+        $provinceCode = substr($nik, 0, 2);
+
+        return [
+            'province_code' => $provinceCode,
+            'province_name' => self::PROVINCE_CODES[$provinceCode] ?? 'Wilayah Nasional (Kode '.$provinceCode.')',
+            'city_code' => $length >= 4 ? substr($nik, 2, 2) : '--',
+            'district_code' => $length >= 6 ? substr($nik, 4, 2) : '--',
+            'serial_number' => $length >= 16 ? substr($nik, 12, 4) : '----',
+        ];
+    }
+
+    /**
+     * Menolak NIK yang semua digitnya sama atau yang kode wilayah dan nomor urutnya nol.
+     *
+     * @param  array<string, string>  $region
+     */
+    private function hasValidStructure(string $nik, array $region): bool
+    {
+        $allSameDigit = preg_match('/^(\d)\1{15}$/', $nik) === 1;
+        $regionCodes = [$region['province_code'], $region['city_code'], $region['district_code']];
+
+        return ! $allSameDigit
+            && ! in_array('00', $regionCodes, true)
+            && $region['serial_number'] !== '0000';
+    }
+
+    /**
+     * Memastikan NIK belum dipakai oleh profil pencari kerja lain.
+     */
+    private function isUnique(string $nik, ?int $ignoreProfileId): bool
+    {
+        return JobseekerProfile::query()
+            ->where('nik', $nik)
+            ->when($ignoreProfileId !== null, fn ($query) => $query->where('id', '!=', $ignoreProfileId))
+            ->doesntExist();
+    }
+
+    /**
+     * Mengambil tanggal lahir dan jenis kelamin dari digit ke-7 sampai ke-12 (DDMMYY).
+     * Tanggal lahir perempuan ditambah 40 pada NIK.
+     *
+     * @return array{birth_date: ?string, gender: ?string}
+     */
+    private function extractBirthData(string $nik, bool $formatValid): array
+    {
+        $unknown = ['birth_date' => null, 'gender' => null];
+        if (! $formatValid) {
+            return $unknown;
+        }
+
+        [$dayCode, $month, $shortYear] = array_map('intval', str_split(substr($nik, 6, 6), 2));
+        $isFemale = $dayCode > 40;
+        $day = $isFemale ? $dayCode - 40 : $dayCode;
+        $year = ($shortYear <= (int) date('y') ? 2000 : 1900) + $shortYear;
+
+        if (! checkdate($month, $day, $year)) {
+            return $unknown;
+        }
+
+        return [
+            'birth_date' => sprintf('%04d-%02d-%02d', $year, $month, $day),
+            'gender' => $isFemale ? 'Perempuan' : 'Laki-laki',
+        ];
+    }
+
+    /**
+     * @return array{label: string, passed: bool, detail: string}
+     */
+    private function formatCheck(bool $formatValid): array
+    {
+        return [
+            'label' => 'Panjang & Format 16 Digit Angka',
+            'passed' => $formatValid,
+            'detail' => $formatValid ? 'Sesuai (16 digit numerik)' : 'Tidak sesuai (harus tepat 16 digit angka)',
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $region
+     * @return array{label: string, passed: bool, detail: string}
+     */
+    private function structureCheck(bool $structureValid, array $region): array
+    {
+        $regionCode = "{$region['province_code']}.{$region['city_code']}.{$region['district_code']}";
+
+        return [
+            'label' => 'Pemeriksaan Struktur & Kode Wilayah NIK',
+            'passed' => $structureValid,
+            'detail' => $structureValid
+                ? "Kode Wilayah {$regionCode} ({$region['province_name']}) & No. Urut {$region['serial_number']} valid"
+                : 'Kode wilayah atau nomor urut NIK tidak valid',
+        ];
+    }
+
+    /**
+     * @return array{label: string, passed: bool, detail: string}
+     */
+    private function uniquenessCheck(bool $formatValid, bool $isUnique): array
+    {
+        $detail = match (true) {
+            ! $formatValid => 'Menunggu format NIK 16 digit yang valid',
+            $isUnique => 'NIK belum terdaftar pada akun lain (Unik)',
+            default => 'NIK sudah digunakan oleh akun lain (Ganda)',
+        };
+
+        return [
+            'label' => 'Pemeriksaan NIK Tidak Ganda',
+            'passed' => $isUnique,
+            'detail' => $detail,
+        ];
+    }
+}
