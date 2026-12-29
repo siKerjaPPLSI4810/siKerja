@@ -255,7 +255,7 @@ class GovernmentJobInspectionDecisionTest extends GovernmentJobInspectionTestCas
         $company = CompanyProfile::factory()->create();
         $this->actingAs($company->user);
         $input = [
-            'title' => 'Pengembang Aplikasi', 'category' => 'Teknologi Informasi', 'job_type' => 'Kontrak',
+            'title' => 'Pengembang Aplikasi', 'category' => 'Teknologi Informasi', 'job_type' => 'Penuh Waktu',
             'location' => 'Bandung', 'education_requirement' => 'S1', 'description' => 'Deskripsi pekerjaan lebih dari dua puluh karakter.',
             'requirements' => 'Persyaratan pekerjaan lebih dari dua puluh karakter.', 'quota' => 1,
             'salary_around' => 1000000, 'deadline' => today()->addDay()->toDateString(),
