@@ -38,9 +38,6 @@ class CompanyJobController extends Controller
     public const JOB_TYPES = [
         'Penuh Waktu' => 'Penuh Waktu (Full-time)',
         'Paruh Waktu' => 'Paruh Waktu (Part-time)',
-        'Kontrak' => 'Kontrak (PKWT)',
-        'Magang' => 'Magang (Internship)',
-        'Remote' => 'Jarak Jauh (Remote)',
     ];
 
     //Pilihan standar syarat pendidikan minimum pelamar.
@@ -66,7 +63,7 @@ class CompanyJobController extends Controller
     {
         $user = $request->user();
 
-        return $user->companyProfile()->firstOrCreate(
+        return $user->companyProfile()->firstOrCreate(  //ini berhubungan dengan fitur abyan di company profile 
             ['user_id' => $user->id],
             [
                 'company_name' => $user->name,
@@ -89,12 +86,12 @@ class CompanyJobController extends Controller
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
-        $statusFilter = $request->query('status');
+        $statusFilter = $request->query('status');//url
 
-        $query = JobPosting::withCount('applications')
+        $query = JobPosting::withCount('applications') // mengitung jumlah pelamar untuk setiap lowongan nanti di pake di abyan
             ->where('company_profile_id', $profile->id);
 
-        if ($statusFilter && in_array($statusFilter, ['draft', 'pending_approval', 'published', 'rejected', 'closed'], true)) {
+        if ($statusFilter && in_array($statusFilter, ['draft', 'pending_approval', 'published', 'rejected', 'closed'], true)) { // untuk memastikan status filter valid
             $query->where('status', $statusFilter);
         }
 
@@ -110,7 +107,8 @@ class CompanyJobController extends Controller
             'closed' => JobPosting::where('company_profile_id', $profile->id)->where('status', 'closed')->count(),
         ];
 
-        return view('company.jobs.index', [
+        // ini digunakan untuk mengirim data ke tampilan view index.blade.php di folder resources/views/company/jobs
+        return view('company.jobs.index', [ 
             'user' => $request->user(),
             'profile' => $profile,
             'jobs' => $jobs,
@@ -125,7 +123,7 @@ class CompanyJobController extends Controller
     public function create(Request $request): View
     {
         $this->ensureCompanyUser($request);
-        $profile = $this->getCompanyProfile($request);
+        $profile = $this->getCompanyProfile($request); // cek role
 
         return view('company.jobs.create', [
             'user' => $request->user(),
@@ -144,12 +142,13 @@ class CompanyJobController extends Controller
         $this->ensureCompanyUser($request);
         $profile = $this->getCompanyProfile($request);
 
-        $validated = $this->validateJobRequest($request);
+        $validated = $this->validateJobRequest($request); // untuk memastikan data sesuai jobpostingvalidation
 
-        // Jika user menekan tombol "Simpan Draf", status awal menjadi 'draft'; selain itu 'pending_approval'
+        // Jika user menekan tombol "Simpan Draf", status awal menjadi 'draft'; selain itu 'pending_approval' 
+        // dan juga ini masuk ke hasya untuk meninjau ulang lowongan sebelum dipublikasikan
         $status = $request->boolean('is_draft') ? 'draft' : 'pending_approval';
 
-        JobPosting::create([
+        JobPosting::create([ // membuat data lowongan baru di database
             'company_profile_id' => $profile->id,
             'title' => $validated['title'],
             'category' => $validated['category'],
@@ -168,7 +167,7 @@ class CompanyJobController extends Controller
             ? 'Lowongan kerja berhasil diajukan ke Pengawas Kemnaker untuk verifikasi kelayakan sebelum dipublikasikan.'
             : 'Draf lowongan kerja berhasil disimpan.';
 
-        return redirect()
+        return redirect()  
             ->route('company.jobs.index')
             ->with('status', $message);
     }
@@ -182,7 +181,8 @@ class CompanyJobController extends Controller
 
         $job = JobPosting::where('company_profile_id', $profile->id)->findOrFail($id);
 
-        return view('company.jobs.edit', [
+        // menampilkan halaman edit
+        return view('company.jobs.edit', [ 
             'user' => $request->user(),
             'profile' => $profile,
             'job' => $job,
@@ -205,14 +205,14 @@ class CompanyJobController extends Controller
         $validated = $this->validateJobRequest($request);
         unset($validated['is_draft']);
 
-        //  jadi lowongan yang sudah dipublikasikan atau diajukan ulang wajib ditinjau kembali oleh Kemnaker
+        //  jadi lowongan yang sudah dipublikasikan atau diajukan ulang wajib ditinjau kembali oleh Kemnaker dan masuk ke menunggu peninjauan (hasya)
         if ($job->status === 'published' || $request->boolean('resubmit')) {
             $validated['status'] = 'pending_approval';
             $validated['approved_by'] = null;
             $validated['rejection_reason'] = null;
             $msg = 'Informasi lowongan berhasil diperbarui dan diajukan ulang ke Pengawas Kemnaker untuk peninjauan.';
         } else {
-            $msg = 'Informasi lowongan kerja berhasil diperbarui.';
+            $msg = 'Informasi lowongan kerja berhasil diperbarui.'; 
         }
 
         $job->update($validated);
@@ -232,7 +232,8 @@ class CompanyJobController extends Controller
 
         $job = JobPosting::where('company_profile_id', $profile->id)->findOrFail($id);
 
-        if ($job->status === 'published') {
+        // Jika lowongan aktif, ubah status menjadi 'closed'; jika selain itu tombol nya jadi ajukan ke pemerintah
+        if ($job->status === 'published') { // ini juga digunakan untuk fitur jadzlan karna yang tampil di halaman perusahaan hanya lowongan yang aktif (published) saja
             $job->update(['status' => 'closed']);
             $msg = 'Lowongan resmi ditutup dan tidak lagi menerima lamaran baru.';
         } else {
