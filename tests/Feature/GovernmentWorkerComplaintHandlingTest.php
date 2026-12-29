@@ -103,7 +103,7 @@ class GovernmentWorkerComplaintHandlingTest extends TestCase
         yield 'legacy' => ['unknown_status', 500];
     }
 
-    public function test_authentication_default_deny_and_missing_permissions_cannot_reach_complaint_queries(): void
+    public function test_authentication_disabled_feature_and_missing_permissions_cannot_reach_complaint_queries(): void
     {
         $this->safe($this->patchJson($this->api(), $this->statusInput()), 401);
         $this->safe($this->patch($this->web(), $this->webInput()), 302)->assertRedirect(route('login'));
@@ -115,7 +115,7 @@ class GovernmentWorkerComplaintHandlingTest extends TestCase
 
         $this->actingAs($this->actor);
         $this->rejectBeforeQuery(fn () => $this->patchJson($this->api(), $this->statusInput()), 503);
-        config(['worker_complaint_monitoring.enabled' => true]);
+        $this->enable([], includeRead: false);
         $this->rejectBeforeQuery(fn () => $this->patchJson($this->api(), $this->statusInput()), 403);
 
         $this->enable(['change_status'], includeRead: false);
