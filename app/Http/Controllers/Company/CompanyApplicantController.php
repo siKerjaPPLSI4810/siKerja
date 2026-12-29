@@ -142,11 +142,13 @@ class CompanyApplicantController extends Controller
             if ($companyJobs->contains('id', $candidateJobId)) {
                 $selectedJobId = $candidateJobId;
                 $baseQuery->where('job_posting_id', $selectedJobId);
-            } else {
+             } else {
+                // Lowongan bukan milik perusahaan ini, hasil sengaja dikosongkan
                 $baseQuery->whereRaw('1 = 0');
             }
         }
 
+        // Ringkasan dihitung sebelum filter status dan pencarian diterapkan
         $summary = $this->buildStatusSummary($baseQuery);
 
         $query = (clone $baseQuery)
@@ -295,6 +297,7 @@ class CompanyApplicantController extends Controller
         $slugName = Str::slug($jobseeker->user?->name ?? 'pelamar');
         $filename = "CV_{$slugName}_{$jobApplication->id}.pdf";
 
+        // Utamakan salinan CV pada lamaran; jika tidak ada, buat PDF dari profil pelamar
         if ($jobApplication->resume_snapshot_path && Storage::disk('local')->exists($jobApplication->resume_snapshot_path)) {
             return Storage::disk('local')->download($jobApplication->resume_snapshot_path, $filename, [
                 'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
@@ -320,6 +323,7 @@ class CompanyApplicantController extends Controller
         $jobApplication = $this->findOwnedApplication($profile, $application);
         $jobApplication->load('jobseeker.user');
 
+       // Hanya tahapan seleksi yang diizinkan; penerimaan diproses lewat fungsi accept
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(JobApplication::SELECTION_STATUSES)],
         ], [
