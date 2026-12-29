@@ -143,6 +143,7 @@ class CompanyApplicantController extends Controller
                 $selectedJobId = $candidateJobId;
                 $baseQuery->where('job_posting_id', $selectedJobId);
             } else {
+                // Lowongan bukan milik perusahaan ini, hasil sengaja dikosongkan
                 $baseQuery->whereRaw('1 = 0');
             }
         }
