@@ -92,7 +92,8 @@ class CompanyVerificationService
         $npwpNotEmpty = $rawNpwpTrimmed !== '';
         $npwpIsNumeric = $cleanNpwp !== '' && ctype_digit($cleanNpwp);
         $npwpLength = strlen($cleanNpwp);
-        $npwpLengthValid = in_array($npwpLength, [15, 16], true);
+               $npwpLengthValid = in_array($npwpLength, [15, 16], true);
+        // Tolak NPWP yang semua digitnya sama (misal 111111111111111)
         $npwpNonRepeating = $cleanNpwp !== '' && ! preg_match('/^(\d)\1{14,15}$/', $cleanNpwp);
 
         if (! $npwpNotEmpty) {
