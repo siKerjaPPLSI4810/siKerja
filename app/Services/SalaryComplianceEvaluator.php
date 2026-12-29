@@ -110,12 +110,21 @@ final class SalaryComplianceEvaluator
             throw $this->invalidContract();
         }
 
+        $this->validateBenchmark($input, $period);
+
+        return $period;
+    }
+
+    private function validateBenchmark(array $input, string $period): void
+    {
         $benchmark = $input['minimum_wage_amount'];
-        if ($standard === 'resolved') {
+        if ($input['standard_resolution_status'] === 'resolved') {
+            $year = $input['period_year'];
+            $month = $input['period_month'];
             $nextMonth = $month === 12 ? sprintf('%04d-01-01', $year + 1) : sprintf('%04d-%02d-01', $year, $month + 1);
             $from = $input['standard_effective_from'];
             $until = $input['standard_effective_until'];
-            if ($location !== 'verified' || $input['verification_status'] !== 'verified' || $input['standard_wage_type'] !== $type
+            if ($input['location_resolution_status'] !== 'verified' || $input['verification_status'] !== 'verified' || $input['standard_wage_type'] !== $input['wage_type']
                 || ! $this->isCalendarDate($from) || ! $this->isCalendarDate($until) || $from > $period.'-01' || $until < $nextMonth
                 || $benchmark === null || ! preg_match('/\A(?:0|[1-9][0-9]{0,12})\.[0-9]{2}\z/', $benchmark) || $benchmark === '0.00') {
                 throw $this->invalidContract();
@@ -126,8 +135,6 @@ final class SalaryComplianceEvaluator
         ], static fn ($value) => $value !== null) !== []) {
             throw $this->invalidContract();
         }
-
-        return $period;
     }
 
     private function isCalendarDate(?string $date): bool
