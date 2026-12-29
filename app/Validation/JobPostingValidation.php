@@ -10,7 +10,7 @@ class JobPostingValidation
         return [
             'title' => ['required','string','min:3','max:255','regex:/^[a-zA-Z\s]+$/', ],
             'category' => ['required', 'string', 'max:100'],
-            'job_type' => ['required', 'string', 'max:50'],
+            'job_type' => ['required', 'string', 'in:Penuh Waktu,Paruh Waktu'],
             'location' => ['required','string','min:3','max:150','regex:/^[a-zA-Z\s\.\-]+$/',],
             'education_requirement' => ['required', 'string', 'max:50'],
             'description' => ['required', 'string', 'min:20'],
@@ -25,12 +25,13 @@ class JobPostingValidation
     public static function messages(): array
     {
         return [
-            //kumpulan pesan error untuk pengisian form loker
+            //kumpulan pesan error untuk pengisian form lowongan kerja perusahaan (rifqi)
             'title.required' => 'Judul posisi lowongan wajib diisi.',
             'title.min' => 'Judul posisi lowongan minimal 3 huruf.',
             'title.regex' => 'Judul posisi lowongan hanya boleh berisi huruf dan spasi, tidak boleh mengandung angka atau simbol.',
             'category.required' => 'Silakan pilih bidang / kategori pekerjaan dari daftar yang tersedia.',
             'job_type.required' => 'Silakan pilih tipe pekerjaan dari daftar yang tersedia.',
+            'job_type.in' => 'Tipe pekerjaan hanya boleh Penuh Waktu (Full-time) atau Paruh Waktu (Part-time).',
             'location.required' => 'Lokasi penempatan kerja wajib diisi.',
             'location.min' => 'Nama lokasi penempatan minimal 3 karakter.',
             'location.regex' => 'Lokasi penempatan hanya boleh berisi huruf nama kota/wilayah, tidak boleh mengandung angka.',
