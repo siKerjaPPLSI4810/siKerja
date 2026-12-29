@@ -35,34 +35,8 @@ class SalaryComplianceMonitoringQuery
             }
 
             $amounts = $this->reports($source, $groups);
-            $contexts = $this->locations->forGroups($groups);
-            abort_if(array_diff_key($contexts, $groups) !== [], 503);
-            $lookups = [];
-            $keys = [];
             $type = $grant['wage_type'];
-            foreach ($groups as $key => $group) {
-                $evidence = $contexts[$key] ?? [];
-                abort_unless(is_array($evidence) && array_is_list($evidence)
-                    && array_filter($evidence, static fn ($context) => ! is_array($context)) === [], 503);
-                $location = match (count($evidence)) {
-                    0 => ['location_resolution_status' => 'unavailable'],
-                    1 => $evidence[0],
-                    default => ['location_resolution_status' => 'ambiguous'],
-                };
-                $lookup = $this->resolver->lookup($location, (int) $group->period_month, (int) $group->period_year, $type);
-                $lookups[$key] = [$location, $lookup];
-                if (isset($lookup['key'])) {
-                    $keys[$lookup['key']] = true;
-                }
-            }
-
-            $candidates = collect();
-            if ($keys !== []) {
-                $rows = $this->resolver->candidatesForRegions($type, array_keys($keys))
-                    ->limit(self::MAX_CANDIDATES + 1)->get();
-                abort_if($rows->count() > self::MAX_CANDIDATES, 503);
-                $candidates = $rows->groupBy('region_key');
-            }
+            [$lookups, $candidates] = $this->benchmarksForPage($groups, $type);
 
             return $page->through(function (object $group) use ($amounts, $lookups, $candidates, $type, $grant, $approvedContext): array {
                 $key = $this->key($group);
@@ -125,6 +99,39 @@ class SalaryComplianceMonitoringQuery
                 ] + $comparison;
             });
         });
+    }
+
+    private function benchmarksForPage(array $groups, string $type): array
+    {
+        $contexts = $this->locations->forGroups($groups);
+        abort_if(array_diff_key($contexts, $groups) !== [], 503);
+        $lookups = [];
+        $keys = [];
+        foreach ($groups as $key => $group) {
+            $evidence = $contexts[$key] ?? [];
+            abort_unless(is_array($evidence) && array_is_list($evidence)
+                && array_filter($evidence, static fn ($context) => ! is_array($context)) === [], 503);
+            $location = match (count($evidence)) {
+                0 => ['location_resolution_status' => 'unavailable'],
+                1 => $evidence[0],
+                default => ['location_resolution_status' => 'ambiguous'],
+            };
+            $lookup = $this->resolver->lookup($location, (int) $group->period_month, (int) $group->period_year, $type);
+            $lookups[$key] = [$location, $lookup];
+            if (isset($lookup['key'])) {
+                $keys[$lookup['key']] = true;
+            }
+        }
+
+        $candidates = collect();
+        if ($keys !== []) {
+            $rows = $this->resolver->candidatesForRegions($type, array_keys($keys))
+                ->limit(self::MAX_CANDIDATES + 1)->get();
+            abort_if($rows->count() > self::MAX_CANDIDATES, 503);
+            $candidates = $rows->groupBy('region_key');
+        }
+
+        return [$lookups, $candidates];
     }
 
     private function source(array $companies, array $filters): Builder
