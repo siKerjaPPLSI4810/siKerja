@@ -117,6 +117,7 @@ class CompanyVerificationService
                     ->orWhere('npwp', $this->formatNpwp($cleanNpwp));
             });
 
+            // Lewati profil sendiri agar NPWP milik sendiri tidak dianggap ganda
             if ($ignoreProfileId !== null) {
                 $query->where('id', '!=', $ignoreProfileId);
             }
