@@ -93,6 +93,7 @@ class CompanyVerificationService
         $npwpIsNumeric = $cleanNpwp !== '' && ctype_digit($cleanNpwp);
         $npwpLength = strlen($cleanNpwp);
         $npwpLengthValid = in_array($npwpLength, [15, 16], true);
+
         // Tolak NPWP yang semua digitnya sama (misal 111111111111111) karena terindikasi nomor asal
         $npwpNonRepeating = $cleanNpwp !== '' && ! preg_match('/^(\d)\1{14,15}$/', $cleanNpwp);
 
@@ -203,6 +204,52 @@ class CompanyVerificationService
             $message = 'Identitas perusahaan berhasil dikirim. Status saat ini belum dapat dipastikan secara otomatis dan sedang dalam antrean verifikasi manual petugas.';
         }
 
+        // Menyusun rincian hasil pemeriksaan identitas perusahaan.
+        $checks = $this->buildChecks(
+            $companyName,
+            $cleanNpwp,
+            $nameValid,
+            $npwpFormatPassed,
+            $npwpUniquePassed,
+            $documentPassed,
+            $documentDetail,
+            $status
+        );
+
+        return [
+            'valid' => $status === 'verified',
+            'scenario' => $scenario,
+            'status' => $status,
+            'status_label' => $statusLabel,
+            'badge_class' => $badgeClass,
+            'alert_class' => $alertClass,
+            'message' => $message,
+            'errors' => $errors,
+            'checks' => $checks,
+            'extracted' => [
+                'company_name' => $companyName,
+                'raw_npwp' => $rawNpwpTrimmed,
+                'clean_npwp' => $cleanNpwp,
+                'formatted_npwp' => $this->formatNpwp($cleanNpwp),
+                'document_name' => $documentName,
+                'checked_at' => now()->format('d M Y H:i:s'),
+            ],
+        ];
+    }
+
+    /**
+     * Menyusun rincian hasil tiap pemeriksaan identitas perusahaan.
+     */
+    private function buildChecks(
+        string $companyName,
+        string $cleanNpwp,
+        bool $nameValid,
+        bool $npwpFormatPassed,
+        bool $npwpUniquePassed,
+        bool $documentPassed,
+        string $documentDetail,
+        string $status
+    ): array {
         $checks = [
             'company_name' => [
                 'label' => 'Nama Resmi Perusahaan',
@@ -239,24 +286,6 @@ class CompanyVerificationService
             ],
         ];
 
-        return [
-            'valid' => $status === 'verified',
-            'scenario' => $scenario,
-            'status' => $status,
-            'status_label' => $statusLabel,
-            'badge_class' => $badgeClass,
-            'alert_class' => $alertClass,
-            'message' => $message,
-            'errors' => $errors,
-            'checks' => $checks,
-            'extracted' => [
-                'company_name' => $companyName,
-                'raw_npwp' => $rawNpwpTrimmed,
-                'clean_npwp' => $cleanNpwp,
-                'formatted_npwp' => $this->formatNpwp($cleanNpwp),
-                'document_name' => $documentName,
-                'checked_at' => now()->format('d M Y H:i:s'),
-            ],
-        ];
+        return $checks;
     }
 }
