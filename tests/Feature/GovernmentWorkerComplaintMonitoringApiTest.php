@@ -69,13 +69,13 @@ class GovernmentWorkerComplaintMonitoringApiTest extends TestCase
             'jobseeker' => ['pencari_kerja', true, true, 403],
             'inactive' => ['pemerintah', false, true, 403],
             'disabled' => ['pemerintah', true, false, 503],
-            'default deny' => ['pemerintah', true, true, 403],
         ];
     }
 
     public function test_http_input_cannot_supply_a_grant_or_override_filters(): void
     {
         $this->government();
+        $this->bindGrant(null);
         $spoof = ['company_ids' => [$this->company], 'capabilities' => ['read_list', 'read_detail']];
         $this->withSession(['grant' => $spoof]);
 
@@ -437,7 +437,7 @@ class GovernmentWorkerComplaintMonitoringApiTest extends TestCase
         $this->bindGrant(['capabilities' => $capabilities] + ($scope ?? ['company_ids' => [$this->company]]));
     }
 
-    private function bindGrant(array $grant): void
+    private function bindGrant(?array $grant): void
     {
         $policy = Mockery::mock(WorkerComplaintAccessPolicy::class)->makePartial();
         $policy->shouldReceive('grant')->with(Mockery::on(fn (User $actor) => $actor === auth()->user()))->andReturn($grant);

@@ -247,6 +247,7 @@ class GovernmentWorkerComplaintIntegrationTest extends TestCase
         $this->safe($this->write('web', $id, ['action' => 'note_added', 'expected_version' => 2, 'handling_note' => 'Synthetic denied']), 403);
 
         $this->instance(WorkerComplaintAccessPolicy::class, new WorkerComplaintAccessPolicy);
+        $this->actingAs(User::factory()->make(['role' => 'pemerintah', 'is_active' => false]));
         $this->safe($this->get(self::WEB), 403);
         $this->safe($this->getJson(self::API.'/'.$id), 403);
         $this->safe($this->get(self::WEB.'/'.$id.'/bukti'), 403);

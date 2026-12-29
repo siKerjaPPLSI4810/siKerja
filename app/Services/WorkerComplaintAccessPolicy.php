@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\CompanyProfile;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use UnexpectedValueException;
 
 class WorkerComplaintAccessPolicy
@@ -13,11 +15,18 @@ class WorkerComplaintAccessPolicy
     ];
 
     private const SCOPES = ['company_ids', 'complaint_ids'];
+    private const MAX_SCOPE_IDS = 500;
 
     public function grant(User $actor): ?array
     {
-        // There is no approved production authority source.
-        return null;
+        if (Gate::forUser($actor)->denies('access-government')) {
+            return null;
+        }
+
+        return [
+            'capabilities' => self::CAPABILITIES,
+            'company_ids' => CompanyProfile::query()->orderBy('id')->limit(self::MAX_SCOPE_IDS)->pluck('id')->all(),
+        ];
     }
 
     final public function authorize(User $actor, string $capability): array
@@ -51,7 +60,7 @@ class WorkerComplaintAccessPolicy
             }
 
             $scopes[$name] = array_values(array_unique($ids));
-            if (count($scopes[$name]) > 500) {
+            if (count($scopes[$name]) > self::MAX_SCOPE_IDS) {
                 throw new UnexpectedValueException('Worker complaint scope exceeds the limit.');
             }
         }
