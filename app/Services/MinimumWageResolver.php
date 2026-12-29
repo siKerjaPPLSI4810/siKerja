@@ -123,19 +123,8 @@ class MinimumWageResolver
             return $this->unavailable('minimum_wage_not_found');
         }
 
-        // A gap or boundary inside the month is a period problem. Two rows active
-        // on the same day are ambiguous even when one has not been verified.
-        usort($relevant, static fn (array $left, array $right): int => $left[2] <=> $right[2]);
-        $previousEnd = $monthStart;
-        foreach ($relevant as [, , $from, $until]) {
-            if ($previousEnd > max($from, $monthStart)) {
-                return $this->unavailable('ambiguous_minimum_wage');
-            }
-            $previousEnd = $until;
-        }
-
         if (count($relevant) > 1) {
-            return $this->unavailable('minimum_wage_period_change');
+            return $this->unavailable($this->conflictReason($relevant, $monthStart));
         }
 
         [[$candidate, $row, $from, $until]] = $relevant;
@@ -173,6 +162,23 @@ class MinimumWageResolver
             'source_document_number', 'source_document_title', 'source_issuer', 'source_url',
             'source_locator', 'verification_status',
         ])) + ['city_code' => null, 'city_name' => null];
+    }
+
+    /** @param list<array{MinimumWageBenchmark, array, string, string}> $relevant */
+    private function conflictReason(array $relevant, string $monthStart): string
+    {
+        // A gap or boundary inside the month is a period problem. Two rows active
+        // on the same day are ambiguous even when one has not been verified.
+        usort($relevant, static fn (array $left, array $right): int => $left[2] <=> $right[2]);
+        $previousEnd = $monthStart;
+        foreach ($relevant as [, , $from, $until]) {
+            if ($previousEnd > max($from, $monthStart)) {
+                return 'ambiguous_minimum_wage';
+            }
+            $previousEnd = $until;
+        }
+
+        return 'minimum_wage_period_change';
     }
 
     /** @return array{string, string, int}|null */
