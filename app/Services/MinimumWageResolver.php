@@ -127,13 +127,19 @@ class MinimumWageResolver
             return $this->unavailable($this->conflictReason($relevant, $monthStart));
         }
 
-        [[$candidate, $row, $from, $until]] = $relevant;
+        return $this->resolveCandidate($relevant[0], $location, $lookup);
+    }
+
+    /** @param array{MinimumWageBenchmark, array, string, string} $entry */
+    private function resolveCandidate(array $entry, array $location, array $lookup): array
+    {
+        [$candidate, $row, $from, $until] = $entry;
         $amount = $this->amount($row['amount'] ?? null, $candidate->exists);
-        if ($this->regionKey($row) !== $key
+        if ($this->regionKey($row) !== $lookup['key']
             || $row['province_code'] !== $location['province_code']
             || ($row['region_code_edition'] ?? null) !== $location['region_code_edition']
             || ! $this->hasText($row['province_name'] ?? null)
-            || ($wageType === 'UMP' ? ($row['city_name'] ?? null) !== null : ! $this->hasText($row['city_name'] ?? null))
+            || ($row['wage_type'] === 'UMP' ? ($row['city_name'] ?? null) !== null : ! $this->hasText($row['city_name'] ?? null))
             || ! filter_var($row['version'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
             || $amount === null || ($row['currency'] ?? null) !== 'IDR'
             || ($row['amount_basis'] ?? null) !== self::AMOUNT_BASIS
@@ -145,7 +151,7 @@ class MinimumWageResolver
             return $this->unavailable('unverified_minimum_wage');
         }
 
-        if ($from > $monthStart || $until < $monthEnd) {
+        if ($from > $lookup['month_start'] || $until < $lookup['month_end']) {
             return $this->unavailable('minimum_wage_period_change');
         }
 
