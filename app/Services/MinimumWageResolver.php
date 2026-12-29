@@ -105,19 +105,12 @@ class MinimumWageResolver
                 continue;
             }
 
-            $from = $this->date($row['effective_from'] ?? null);
-            $until = $this->date($row['effective_until'] ?? null);
-            $declaredYear = $row['year'] ?? null;
-            if (is_string($declaredYear) && preg_match('/\A[0-9]{4}\z/', $declaredYear)) {
-                $declaredYear = (int) $declaredYear;
-            }
-            if (! is_int($declaredYear) || $declaredYear < 1 || $declaredYear > 9999
-                || $from === null || $until === null || $from >= $until
-                || (int) substr($from, 0, 4) !== $declaredYear
-                || ((int) substr($until, 0, 4) !== $declaredYear && $until !== sprintf('%04d-01-01', $declaredYear + 1))) {
+            $period = $this->effectivePeriod($row);
+            if ($period === null) {
                 return $this->unavailable('invalid_minimum_wage');
             }
 
+            [$from, $until, $declaredYear] = $period;
             if ($from < $monthEnd && $until > $monthStart) {
                 if ($declaredYear !== $year) {
                     return $this->unavailable('invalid_minimum_wage');
@@ -180,6 +173,25 @@ class MinimumWageResolver
             'source_document_number', 'source_document_title', 'source_issuer', 'source_url',
             'source_locator', 'verification_status',
         ])) + ['city_code' => null, 'city_name' => null];
+    }
+
+    /** @return array{string, string, int}|null */
+    private function effectivePeriod(array $row): ?array
+    {
+        $from = $this->date($row['effective_from'] ?? null);
+        $until = $this->date($row['effective_until'] ?? null);
+        $declaredYear = $row['year'] ?? null;
+        if (is_string($declaredYear) && preg_match('/\A[0-9]{4}\z/', $declaredYear)) {
+            $declaredYear = (int) $declaredYear;
+        }
+        if (! is_int($declaredYear) || $declaredYear < 1 || $declaredYear > 9999
+            || $from === null || $until === null || $from >= $until
+            || (int) substr($from, 0, 4) !== $declaredYear
+            || ((int) substr($until, 0, 4) !== $declaredYear && $until !== sprintf('%04d-01-01', $declaredYear + 1))) {
+            return null;
+        }
+
+        return [$from, $until, $declaredYear];
     }
 
     private function unavailable(string $reason): array
