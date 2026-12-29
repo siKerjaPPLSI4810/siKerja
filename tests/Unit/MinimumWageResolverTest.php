@@ -105,6 +105,12 @@ class MinimumWageResolverTest extends TestCase
             yield 'missing '.$field => [[$field => null], 'unverified_minimum_wage'];
         }
 
+        yield 'invalid amount before missing provenance and partial coverage' => [[
+            'amount' => '0', 'verified_by' => null, 'effective_from' => '2026-06-15',
+        ], 'invalid_minimum_wage'];
+        yield 'missing provenance before partial coverage' => [[
+            'verified_by' => null, 'effective_from' => '2026-06-15',
+        ], 'unverified_minimum_wage'];
         yield 'starts during month' => [['effective_from' => '2026-06-15'], 'minimum_wage_period_change'];
         yield 'ends during month' => [['effective_until' => '2026-06-30'], 'minimum_wage_period_change'];
         yield 'previous year' => [['year' => 2025, 'effective_from' => '2025-01-01', 'effective_until' => '2026-01-01'], 'minimum_wage_not_found'];
@@ -181,6 +187,9 @@ class MinimumWageResolverTest extends TestCase
         yield 'unverified conflict' => [[], ['verification_status' => 'unverified', 'amount' => '1235.67'], 'ambiguous_minimum_wage'];
         yield 'midmonth change' => [
             ['effective_until' => '2026-06-15'], ['effective_from' => '2026-06-15'], 'minimum_wage_period_change',
+        ];
+        yield 'disjoint rows with a gap before checking amounts' => [
+            ['effective_until' => '2026-06-10', 'amount' => '0'], ['effective_from' => '2026-06-20'], 'minimum_wage_period_change',
         ];
         yield 'invalid date alongside full candidate' => [[], ['effective_from' => '2026-06-31'], 'invalid_minimum_wage'];
         yield 'cross-year incorrect metadata' => [[], ['year' => 2025], 'invalid_minimum_wage'];
