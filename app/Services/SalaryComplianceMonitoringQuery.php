@@ -65,15 +65,7 @@ class SalaryComplianceMonitoringQuery
                     'report_currency' => $grant['report_currency'],
                     'location_resolution_status' => $status,
                     'location_period' => $region === null ? null : substr($lookup['month_start'], 0, 7),
-                    'standard_resolution_status' => $standard['resolution_status'] ?? null,
-                    'minimum_wage_amount' => $standard['amount'] ?? null,
-                    'standard_currency' => $standard['currency'] ?? null,
-                    'standard_wage_type' => $standard['wage_type'] ?? null,
-                    'amount_basis' => $standard['amount_basis'] ?? null,
-                    'verification_status' => $standard['verification_status'] ?? null,
-                    'standard_period' => ($standard['resolution_status'] ?? null) === 'resolved' ? sprintf('%04d-%02d', $year, $month) : null,
-                    'standard_effective_from' => $standard['effective_from'] ?? null,
-                    'standard_effective_until' => $standard['effective_until'] ?? null,
+                    ...$this->benchmarkComparisonFields($standard, $year, $month),
                     'reason_codes' => $reportReason === null ? $standard['reason_codes'] : [$reportReason, ...$standard['reason_codes']],
                 ], $approvedContext);
 
@@ -132,6 +124,21 @@ class SalaryComplianceMonitoringQuery
         }
 
         return [$lookups, $candidates];
+    }
+
+    private function benchmarkComparisonFields(array $standard, int $year, int $month): array
+    {
+        return [
+            'standard_resolution_status' => $standard['resolution_status'] ?? null,
+            'minimum_wage_amount' => $standard['amount'] ?? null,
+            'standard_currency' => $standard['currency'] ?? null,
+            'standard_wage_type' => $standard['wage_type'] ?? null,
+            'amount_basis' => $standard['amount_basis'] ?? null,
+            'verification_status' => $standard['verification_status'] ?? null,
+            'standard_period' => ($standard['resolution_status'] ?? null) === 'resolved' ? sprintf('%04d-%02d', $year, $month) : null,
+            'standard_effective_from' => $standard['effective_from'] ?? null,
+            'standard_effective_until' => $standard['effective_until'] ?? null,
+        ];
     }
 
     private function source(array $companies, array $filters): Builder
