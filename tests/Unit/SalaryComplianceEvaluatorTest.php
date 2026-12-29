@@ -155,6 +155,21 @@ class SalaryComplianceEvaluatorTest extends TestCase
         yield 'derived permission not a boolean' => [[], ['can_view_derived' => 1]];
     }
 
+    public function test_december_benchmark_must_cover_the_start_of_the_next_year(): void
+    {
+        $input = $this->input([
+            'period_month' => 12, 'location_period' => '2026-12', 'standard_period' => '2026-12',
+        ]);
+        $approval = $this->approval(['period_until' => '2026-12']);
+        $evaluator = new SalaryComplianceEvaluator;
+        $this->assertSame('below_standard', $evaluator->evaluate($input, $approval)['comparison_status']);
+
+        $input['standard_effective_until'] = '2026-12-31';
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Invalid salary comparison input contract.');
+        $evaluator->evaluate($input, $approval);
+    }
+
     public function test_nominals_and_verified_location_do_not_grant_comparison(): void
     {
         $this->assertSame($this->unavailable(['comparison_context_not_approved']),

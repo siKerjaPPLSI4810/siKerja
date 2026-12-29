@@ -105,19 +105,12 @@ class MinimumWageResolver
                 continue;
             }
 
-            $from = $this->date($row['effective_from'] ?? null);
-            $until = $this->date($row['effective_until'] ?? null);
-            $declaredYear = $row['year'] ?? null;
-            if (is_string($declaredYear) && preg_match('/\A[0-9]{4}\z/', $declaredYear)) {
-                $declaredYear = (int) $declaredYear;
-            }
-            if (! is_int($declaredYear) || $declaredYear < 1 || $declaredYear > 9999
-                || $from === null || $until === null || $from >= $until
-                || (int) substr($from, 0, 4) !== $declaredYear
-                || ((int) substr($until, 0, 4) !== $declaredYear && $until !== sprintf('%04d-01-01', $declaredYear + 1))) {
+            $period = $this->effectivePeriod($row);
+            if ($period === null) {
                 return $this->unavailable('invalid_minimum_wage');
             }
 
+            [$from, $until, $declaredYear] = $period;
             if ($from < $monthEnd && $until > $monthStart) {
                 if ($declaredYear !== $year) {
                     return $this->unavailable('invalid_minimum_wage');
@@ -130,28 +123,23 @@ class MinimumWageResolver
             return $this->unavailable('minimum_wage_not_found');
         }
 
-        // A gap or boundary inside the month is a period problem. Two rows active
-        // on the same day are ambiguous even when one has not been verified.
-        usort($relevant, static fn (array $left, array $right): int => $left[2] <=> $right[2]);
-        $previousEnd = $monthStart;
-        foreach ($relevant as [, , $from, $until]) {
-            if ($previousEnd > max($from, $monthStart)) {
-                return $this->unavailable('ambiguous_minimum_wage');
-            }
-            $previousEnd = $until;
-        }
-
         if (count($relevant) > 1) {
-            return $this->unavailable('minimum_wage_period_change');
+            return $this->unavailable($this->conflictReason($relevant, $monthStart));
         }
 
-        [[$candidate, $row, $from, $until]] = $relevant;
+        return $this->resolveCandidate($relevant[0], $location, $lookup);
+    }
+
+    /** @param array{MinimumWageBenchmark, array, string, string} $entry */
+    private function resolveCandidate(array $entry, array $location, array $lookup): array
+    {
+        [$candidate, $row, $from, $until] = $entry;
         $amount = $this->amount($row['amount'] ?? null, $candidate->exists);
-        if ($this->regionKey($row) !== $key
+        if ($this->regionKey($row) !== $lookup['key']
             || $row['province_code'] !== $location['province_code']
             || ($row['region_code_edition'] ?? null) !== $location['region_code_edition']
             || ! $this->hasText($row['province_name'] ?? null)
-            || ($wageType === 'UMP' ? ($row['city_name'] ?? null) !== null : ! $this->hasText($row['city_name'] ?? null))
+            || ($row['wage_type'] === 'UMP' ? ($row['city_name'] ?? null) !== null : ! $this->hasText($row['city_name'] ?? null))
             || ! filter_var($row['version'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
             || $amount === null || ($row['currency'] ?? null) !== 'IDR'
             || ($row['amount_basis'] ?? null) !== self::AMOUNT_BASIS
@@ -163,7 +151,7 @@ class MinimumWageResolver
             return $this->unavailable('unverified_minimum_wage');
         }
 
-        if ($from > $monthStart || $until < $monthEnd) {
+        if ($from > $lookup['month_start'] || $until < $lookup['month_end']) {
             return $this->unavailable('minimum_wage_period_change');
         }
 
@@ -180,6 +168,42 @@ class MinimumWageResolver
             'source_document_number', 'source_document_title', 'source_issuer', 'source_url',
             'source_locator', 'verification_status',
         ])) + ['city_code' => null, 'city_name' => null];
+    }
+
+    /** @param list<array{MinimumWageBenchmark, array, string, string}> $relevant */
+    private function conflictReason(array $relevant, string $monthStart): string
+    {
+        // A gap or boundary inside the month is a period problem. Two rows active
+        // on the same day are ambiguous even when one has not been verified.
+        usort($relevant, static fn (array $left, array $right): int => $left[2] <=> $right[2]);
+        $previousEnd = $monthStart;
+        foreach ($relevant as [, , $from, $until]) {
+            if ($previousEnd > max($from, $monthStart)) {
+                return 'ambiguous_minimum_wage';
+            }
+            $previousEnd = $until;
+        }
+
+        return 'minimum_wage_period_change';
+    }
+
+    /** @return array{string, string, int}|null */
+    private function effectivePeriod(array $row): ?array
+    {
+        $from = $this->date($row['effective_from'] ?? null);
+        $until = $this->date($row['effective_until'] ?? null);
+        $declaredYear = $row['year'] ?? null;
+        if (is_string($declaredYear) && preg_match('/\A[0-9]{4}\z/', $declaredYear)) {
+            $declaredYear = (int) $declaredYear;
+        }
+        if (! is_int($declaredYear) || $declaredYear < 1 || $declaredYear > 9999
+            || $from === null || $until === null || $from >= $until
+            || (int) substr($from, 0, 4) !== $declaredYear
+            || ((int) substr($until, 0, 4) !== $declaredYear && $until !== sprintf('%04d-01-01', $declaredYear + 1))) {
+            return null;
+        }
+
+        return [$from, $until, $declaredYear];
     }
 
     private function unavailable(string $reason): array

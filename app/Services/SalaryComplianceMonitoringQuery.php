@@ -35,34 +35,8 @@ class SalaryComplianceMonitoringQuery
             }
 
             $amounts = $this->reports($source, $groups);
-            $contexts = $this->locations->forGroups($groups);
-            abort_if(array_diff_key($contexts, $groups) !== [], 503);
-            $lookups = [];
-            $keys = [];
             $type = $grant['wage_type'];
-            foreach ($groups as $key => $group) {
-                $evidence = $contexts[$key] ?? [];
-                abort_unless(is_array($evidence) && array_is_list($evidence)
-                    && array_filter($evidence, static fn ($context) => ! is_array($context)) === [], 503);
-                $location = match (count($evidence)) {
-                    0 => ['location_resolution_status' => 'unavailable'],
-                    1 => $evidence[0],
-                    default => ['location_resolution_status' => 'ambiguous'],
-                };
-                $lookup = $this->resolver->lookup($location, (int) $group->period_month, (int) $group->period_year, $type);
-                $lookups[$key] = [$location, $lookup];
-                if (isset($lookup['key'])) {
-                    $keys[$lookup['key']] = true;
-                }
-            }
-
-            $candidates = collect();
-            if ($keys !== []) {
-                $rows = $this->resolver->candidatesForRegions($type, array_keys($keys))
-                    ->limit(self::MAX_CANDIDATES + 1)->get();
-                abort_if($rows->count() > self::MAX_CANDIDATES, 503);
-                $candidates = $rows->groupBy('region_key');
-            }
+            [$lookups, $candidates] = $this->benchmarksForPage($groups, $type);
 
             return $page->through(function (object $group) use ($amounts, $lookups, $candidates, $type, $grant, $approvedContext): array {
                 $key = $this->key($group);
@@ -91,15 +65,7 @@ class SalaryComplianceMonitoringQuery
                     'report_currency' => $grant['report_currency'],
                     'location_resolution_status' => $status,
                     'location_period' => $region === null ? null : substr($lookup['month_start'], 0, 7),
-                    'standard_resolution_status' => $standard['resolution_status'] ?? null,
-                    'minimum_wage_amount' => $standard['amount'] ?? null,
-                    'standard_currency' => $standard['currency'] ?? null,
-                    'standard_wage_type' => $standard['wage_type'] ?? null,
-                    'amount_basis' => $standard['amount_basis'] ?? null,
-                    'verification_status' => $standard['verification_status'] ?? null,
-                    'standard_period' => ($standard['resolution_status'] ?? null) === 'resolved' ? sprintf('%04d-%02d', $year, $month) : null,
-                    'standard_effective_from' => $standard['effective_from'] ?? null,
-                    'standard_effective_until' => $standard['effective_until'] ?? null,
+                    ...$this->benchmarkComparisonFields($standard, $year, $month),
                     'reason_codes' => $reportReason === null ? $standard['reason_codes'] : [$reportReason, ...$standard['reason_codes']],
                 ], $approvedContext);
 
@@ -125,6 +91,54 @@ class SalaryComplianceMonitoringQuery
                 ] + $comparison;
             });
         });
+    }
+
+    private function benchmarksForPage(array $groups, string $type): array
+    {
+        $contexts = $this->locations->forGroups($groups);
+        abort_if(array_diff_key($contexts, $groups) !== [], 503);
+        $lookups = [];
+        $keys = [];
+        foreach ($groups as $key => $group) {
+            $evidence = $contexts[$key] ?? [];
+            abort_unless(is_array($evidence) && array_is_list($evidence)
+                && array_filter($evidence, static fn ($context) => ! is_array($context)) === [], 503);
+            $location = match (count($evidence)) {
+                0 => ['location_resolution_status' => 'unavailable'],
+                1 => $evidence[0],
+                default => ['location_resolution_status' => 'ambiguous'],
+            };
+            $lookup = $this->resolver->lookup($location, (int) $group->period_month, (int) $group->period_year, $type);
+            $lookups[$key] = [$location, $lookup];
+            if (isset($lookup['key'])) {
+                $keys[$lookup['key']] = true;
+            }
+        }
+
+        $candidates = collect();
+        if ($keys !== []) {
+            $rows = $this->resolver->candidatesForRegions($type, array_keys($keys))
+                ->limit(self::MAX_CANDIDATES + 1)->get();
+            abort_if($rows->count() > self::MAX_CANDIDATES, 503);
+            $candidates = $rows->groupBy('region_key');
+        }
+
+        return [$lookups, $candidates];
+    }
+
+    private function benchmarkComparisonFields(array $standard, int $year, int $month): array
+    {
+        return [
+            'standard_resolution_status' => $standard['resolution_status'] ?? null,
+            'minimum_wage_amount' => $standard['amount'] ?? null,
+            'standard_currency' => $standard['currency'] ?? null,
+            'standard_wage_type' => $standard['wage_type'] ?? null,
+            'amount_basis' => $standard['amount_basis'] ?? null,
+            'verification_status' => $standard['verification_status'] ?? null,
+            'standard_period' => ($standard['resolution_status'] ?? null) === 'resolved' ? sprintf('%04d-%02d', $year, $month) : null,
+            'standard_effective_from' => $standard['effective_from'] ?? null,
+            'standard_effective_until' => $standard['effective_until'] ?? null,
+        ];
     }
 
     private function source(array $companies, array $filters): Builder
