@@ -132,6 +132,7 @@ class CompanyApplicantController extends Controller
 
         $baseQuery = JobApplication::query()->forCompany($profile);
 
+        // Validasi filter lowongan pekerjaan berdasarkan ID.
         $selectedJobId = null;
         if (is_numeric($jobFilter)) {
             $candidateJobId = (int) $jobFilter;
