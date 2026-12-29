@@ -81,17 +81,7 @@ final class SalaryComplianceEvaluator
             }
         }
 
-        $year = $input['period_year'] ?? null;
-        $month = $input['period_month'] ?? null;
-        $count = $input['recorded_report_count'] ?? null;
-        $company = $input['company_id'] ?? null;
-        $type = $input['wage_type'] ?? null;
-        if (! is_int($year) || $year < 2020 || $year > 2035 || ! is_int($month) || $month < 1 || $month > 12
-            || ! is_int($count) || $count < 1 || ! is_int($company) || $company < 1 || ! is_string($type) || $type === '') {
-            throw $this->invalidContract();
-        }
-
-        $period = sprintf('%04d-%02d', $year, $month);
+        $period = $this->validatedReportPeriod($input);
         $report = $input['report_data_status'] ?? null;
         $location = $input['location_resolution_status'] ?? null;
         $standard = $input['standard_resolution_status'] ?? null;
@@ -105,7 +95,7 @@ final class SalaryComplianceEvaluator
 
         $reportAmount = $input['reported_amount'];
         if ($report === 'available'
-            ? ($count !== 1 || $reportAmount === null || ! preg_match('/\A[1-9][0-9]{0,11}\.[0-9]{2}\z/', $reportAmount))
+            ? ($input['recorded_report_count'] !== 1 || $reportAmount === null || ! preg_match('/\A[1-9][0-9]{0,11}\.[0-9]{2}\z/', $reportAmount))
             : $reportAmount !== null) {
             throw $this->invalidContract();
         }
@@ -113,6 +103,21 @@ final class SalaryComplianceEvaluator
         $this->validateBenchmark($input, $period);
 
         return $period;
+    }
+
+    private function validatedReportPeriod(array $input): string
+    {
+        $year = $input['period_year'] ?? null;
+        $month = $input['period_month'] ?? null;
+        $count = $input['recorded_report_count'] ?? null;
+        $company = $input['company_id'] ?? null;
+        $type = $input['wage_type'] ?? null;
+        if (! is_int($year) || $year < 2020 || $year > 2035 || ! is_int($month) || $month < 1 || $month > 12
+            || ! is_int($count) || $count < 1 || ! is_int($company) || $company < 1 || ! is_string($type) || $type === '') {
+            throw $this->invalidContract();
+        }
+
+        return sprintf('%04d-%02d', $year, $month);
     }
 
     private function validateBenchmark(array $input, string $period): void
