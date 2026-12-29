@@ -9,6 +9,7 @@ use App\Http\Requests\Government\UpdateWorkerComplaintRequest;
 use App\Http\Resources\WorkerComplaintDetailResource;
 use App\Http\Resources\WorkerComplaintListResource;
 use App\Services\WorkerComplaintMonitoringQuery;
+use App\Services\WorkerComplaintAction;
 use App\Services\WorkerComplaintHandlingService;
 use Illuminate\Http\JsonResponse;
 
@@ -37,9 +38,8 @@ class WorkerComplaintMonitoringDataController extends Controller
 
     public function update(UpdateWorkerComplaintRequest $request, WorkerComplaintHandlingService $handling): JsonResponse
     {
-        $input = $request->validated();
-        $result = $handling->handle($request->user(), $request->grant(), $request->complaintId(),
-            $input['action'], $input['expected_version'], $input['handling_note'], $input['new_status'] ?? null);
+        $command = new WorkerComplaintAction($request->complaintId(), $request->validated());
+        $result = $handling->handle($request->user(), $request->grant(), $command);
 
         return response()->json(['data' => $result])->header('Cache-Control', 'private, no-store');
     }

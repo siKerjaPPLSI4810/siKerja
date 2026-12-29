@@ -54,19 +54,12 @@ class WorkerComplaintHandlingService
         ];
     }
 
-    public function handle(
-        User $actor,
-        array $grant,
-        int $complaintId,
-        string $action,
-        int $expectedVersion,
-        string $handlingNote,
-        ?string $newStatus = null,
-    ): array {
+    public function handle(User $actor, array $grant, WorkerComplaintAction $command): array
+    {
         Gate::forUser($actor)->authorize('access-government');
         abort_unless(config('worker_complaint_monitoring.enabled') === true, 503);
-        $capability = self::capability($action);
-        abort_if($capability === null || $expectedVersion < 1 || $expectedVersion > self::MAX_VERSION, 422);
+        $capability = self::capability($command->action);
+        abort_if($capability === null || $command->expectedVersion < 1 || $command->expectedVersion > self::MAX_VERSION, 422);
         $permissions = $grant['capabilities'];
         abort_unless(in_array('read_detail', $permissions, true) && in_array($capability, $permissions, true), 403);
 
@@ -76,9 +69,9 @@ class WorkerComplaintHandlingService
         $unapplied = new RuntimeException('Scoped complaint update did not affect one row.');
         try {
             return $db->transaction(function () use (
-                $db, $grant, $complaintId, $expectedVersion, $action, $newStatus, $handlingNote, $actor, $unapplied, $permissions
+                $db, $grant, $command, $actor, $unapplied, $permissions
             ): array {
-                $case = $this->query->handlingCase($db, $grant, $complaintId);
+                $case = $this->query->handlingCase($db, $grant, $command->complaintId);
                 $row = (clone $case)->first(['complaint.status', 'complaint.version']);
                 abort_if($row === null, 404);
 
@@ -86,25 +79,25 @@ class WorkerComplaintHandlingService
                 if (! in_array($row->status, WorkerComplaint::STATUSES, true)) {
                     throw new UnexpectedValueException('Invalid complaint status.');
                 }
-                abort_if($version !== $expectedVersion || $version === self::MAX_VERSION, 409);
-                $this->query->historyTotal($db, $complaintId, $version);
+                abort_if($version !== $command->expectedVersion || $version === self::MAX_VERSION, 409);
+                $this->query->historyTotal($db, $command->complaintId, $version);
 
                 $available = self::actions($row->status, $version, $permissions);
                 abort_if($available === null, 422);
-                if ($action === WorkerComplaintHistory::ACTION_STATUS_CHANGED) {
-                    abort_unless(in_array($newStatus, $available['allowed_next_statuses'], true), 422);
-                    $status = $newStatus;
+                if ($command->action === WorkerComplaintHistory::ACTION_STATUS_CHANGED) {
+                    abort_unless(in_array($command->newStatus, $available['allowed_next_statuses'], true), 422);
+                    $status = $command->newStatus;
                 } else {
-                    abort_unless($available['can_add_note'] && $newStatus === null, 422);
+                    abort_unless($available['can_add_note'] && $command->newStatus === null, 422);
                     $status = $row->status;
                 }
 
                 $timestamp = now('UTC');
                 $storedTime = $timestamp->format('Y-m-d H:i:s');
                 $nextVersion = $version + 1;
-                $affected = $case->where('complaint.version', $expectedVersion)->where('complaint.status', $row->status)
+                $affected = $case->where('complaint.version', $command->expectedVersion)->where('complaint.status', $row->status)
                     ->update([
-                        'status' => $status, 'handling_notes' => $handlingNote,
+                        'status' => $status, 'handling_notes' => $command->handlingNote,
                         'version' => $nextVersion, 'updated_at' => $storedTime,
                     ]);
                 if ($affected !== 1) {
@@ -112,22 +105,22 @@ class WorkerComplaintHandlingService
                 }
 
                 $appended = $db->table('worker_complaint_histories')->insert([
-                    'worker_complaint_id' => $complaintId,
+                    'worker_complaint_id' => $command->complaintId,
                     'actor_id' => $actor->getKey(),
-                    'action_type' => $action,
+                    'action_type' => $command->action,
                     'previous_status' => $row->status,
                     'new_status' => $status,
-                    'handling_note' => $handlingNote,
+                    'handling_note' => $command->handlingNote,
                     'resulting_version' => $nextVersion,
                     'occurred_at' => $storedTime,
                 ]);
                 if (! $appended || ! $db->table('worker_complaint_histories')
-                    ->where('worker_complaint_id', $complaintId)->where('resulting_version', $nextVersion)->exists()) {
+                    ->where('worker_complaint_id', $command->complaintId)->where('resulting_version', $nextVersion)->exists()) {
                     throw new RuntimeException('Complaint history could not be appended.');
                 }
 
                 return [
-                    'action' => $action,
+                    'action' => $command->action,
                     'previous_status' => $row->status,
                     'status' => $status,
                     'version' => $nextVersion,
@@ -146,14 +139,14 @@ class WorkerComplaintHandlingService
             }
 
             try {
-                $fresh = $this->query->handlingCase($db, $grant, $complaintId, checkSchema: false)->first(['complaint.version']);
+                $fresh = $this->query->handlingCase($db, $grant, $command->complaintId, checkSchema: false)->first(['complaint.version']);
             } catch (PDOException $lookupError) {
                 abort_if($this->isSqliteContention($db, $lookupError), 503);
                 throw $lookupError;
             }
 
             abort_if($fresh === null, 404);
-            abort_if($this->query->version($fresh->version) !== $expectedVersion, 409);
+            abort_if($this->query->version($fresh->version) !== $command->expectedVersion, 409);
             abort_if($contention, 503);
             throw $error;
         }

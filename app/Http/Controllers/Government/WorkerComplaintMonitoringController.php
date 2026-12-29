@@ -9,6 +9,7 @@ use App\Http\Requests\Government\UpdateWorkerComplaintRequest;
 use App\Http\Resources\WorkerComplaintDetailResource;
 use App\Http\Resources\WorkerComplaintListResource;
 use App\Services\WorkerComplaintEvidenceResolver;
+use App\Services\WorkerComplaintAction;
 use App\Services\WorkerComplaintHandlingService;
 use App\Services\WorkerComplaintMonitoringQuery;
 use Illuminate\Http\Response;
@@ -92,9 +93,8 @@ class WorkerComplaintMonitoringController extends Controller
 
     public function update(UpdateWorkerComplaintRequest $request, WorkerComplaintHandlingService $handling): RedirectResponse
     {
-        $input = $request->validated();
-        $handling->handle($request->user(), $request->grant(), $request->complaintId(),
-            $input['action'], (int) $input['expected_version'], $input['handling_note'], $input['new_status'] ?? null);
+        $command = new WorkerComplaintAction($request->complaintId(), $request->validated());
+        $handling->handle($request->user(), $request->grant(), $command);
 
         return redirect()->route('government.worker-complaints.show', ['complaint' => $request->complaintId()], 303)
             ->with('status', 'Penanganan pengaduan berhasil disimpan.')
