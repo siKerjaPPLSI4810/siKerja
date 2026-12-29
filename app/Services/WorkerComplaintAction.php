@@ -17,4 +17,17 @@ final readonly class WorkerComplaintAction
         $this->handlingNote = $validated['handling_note'];
         $this->newStatus = $validated['new_status'] ?? null;
     }
+
+    public function historyEntry(string $previous, string $status, string $occurredAt): array
+    {
+        return [
+            'worker_complaint_id' => $this->complaintId,
+            'action_type' => $this->action,
+            'previous_status' => $previous,
+            'new_status' => $status,
+            'handling_note' => $this->handlingNote,
+            'resulting_version' => $this->expectedVersion + 1,
+            'occurred_at' => $occurredAt,
+        ];
+    }
 }
